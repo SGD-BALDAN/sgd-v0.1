@@ -10,4 +10,10 @@ public class ItemChecklist
     public int Numero { get; set; }
     public string Descricao { get; set; } = string.Empty;
     public ResultadoChecklist Resultado { get; set; } = ResultadoChecklist.Ok;
+    // Tipos de laudo para os quais este item ser� replicado.
+    public bool ReplicarParaLiberacao { get; set; }
+
+    public bool ReplicarParaPreventiva { get; set; }
+
+    public bool ReplicarParaCorretiva { get; set; }
 }

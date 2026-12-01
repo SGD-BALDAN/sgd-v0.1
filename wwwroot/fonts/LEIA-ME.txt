@@ -1,0 +1,8 @@
+FONTE EFFRA
+Coloque aqui os arquivos da Effra (licenciada pela Baldan) com estes nomes:
+  Effra-Light.woff2     (peso 300)
+  Effra-Regular.woff2   (peso 400)
+  Effra-Medium.woff2    (peso 500)
+  Effra-Bold.woff2      (peso 700)
+Também funcionam .woff, .ttf e .otf com o mesmo nome (veja wwwroot/css/fonts.css).
+Se não houver arquivos, o sistema usa Segoe UI / fonte do sistema como reserva.

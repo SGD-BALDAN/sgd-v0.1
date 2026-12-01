@@ -1,14 +1,36 @@
+using System.Text.Json;
 using SgdBaldan.Infrastructure;
 using SgdBaldan.Models.Enums;
 
 namespace SgdBaldan.ViewModels;
+
+/// <summary>Situação de um laudo de um dispositivo (o mais recente, ou o mais recente de um tipo).</summary>
+public class LaudoResumoViewModel
+{
+    /// <summary>Tipo a que o resumo se refere (nulo = dispositivo sem nenhum laudo).</summary>
+    public TipoLaudo? Tipo { get; set; }
+    public int? IdLaudo { get; set; }
+    /// <summary>Nulo = não existe laudo deste tipo.</summary>
+    public StatusLaudo? Status { get; set; }
+    public DateTime? DataInicio { get; set; }
+    /// <summary>Data em que o laudo foi aprovado (concluído). Nulo enquanto não estiver aprovado.</summary>
+    public DateTime? DataFim { get; set; }
+
+    public string StatusChave => Status?.ToString() ?? "sem";
+    public string StatusRotulo => Status?.Rotulo() ?? "Sem laudo";
+    public string StatusDot => Status?.ClasseDot() ?? "dot--sem";
+
+    /// <summary>Linha pequena sob o status dizendo de qual laudo ele é.</summary>
+    public string? Legenda(bool maisRecente) =>
+        Tipo is null ? null : maisRecente ? "Mais recente: " + Tipo.Value.Titulo() : Tipo.Value.Titulo();
+}
 
 public class DispositivoListaItemViewModel
 {
     public string Codigo { get; set; } = string.Empty;
     public string Produto { get; set; } = string.Empty;
     public string Categoria { get; set; } = string.Empty;
-    public string CategoriaCor { get; set; } = "#5b6b82";
+    public string CategoriaCor { get; set; } = "#4a4a4a";
     public string TextoSobre => CoresHelper.TextoSobre(CategoriaCor);
     public StatusDispositivo Status { get; set; }
     public DateTime? UltimaAtualizacao { get; set; }
@@ -36,18 +58,44 @@ public class DispositivoListaItemViewModel
         TipoLaudo.Preventiva => UltimoPreventiva,
         _ => UltimoCorretiva
     };
+
+    /// <summary>Laudo mais recente de qualquer tipo (é o que a linha mostra até alguém clicar em LIB/PRE/COR).</summary>
+    public LaudoResumoViewModel Geral { get; set; } = new();
+    /// <summary>Laudo mais recente de cada tipo, para a linha mostrar status e datas do tipo clicado.</summary>
+    public Dictionary<TipoLaudo, LaudoResumoViewModel> PorTipo { get; set; } = new();
+
+    /// <summary>Dados que o dispositivos.js usa para trocar status e datas da linha sem recarregar a página.</summary>
+    public string LaudosJson()
+    {
+        static object Dto(LaudoResumoViewModel r, bool maisRecente) => new
+        {
+            id = r.IdLaudo,
+            st = r.StatusChave,
+            rot = r.StatusRotulo,
+            dot = r.StatusDot,
+            ini = r.DataInicio?.ToString("yyyy-MM-dd"),
+            fim = r.DataFim?.ToString("yyyy-MM-dd"),
+            iniTxt = r.DataInicio?.ToString("dd/MM/yyyy") ?? "—",
+            fimTxt = r.DataFim?.ToString("dd/MM/yyyy") ?? "—",
+            cap = r.Legenda(maisRecente)
+        };
+
+        var mapa = new Dictionary<string, object> { ["geral"] = Dto(Geral, true) };
+        foreach (var (tipo, resumo) in PorTipo) mapa[tipo.ToString()] = Dto(resumo, false);
+        return JsonSerializer.Serialize(mapa);
+    }
 }
 
 public class CategoriaOpcaoViewModel
 {
     public string Nome { get; set; } = string.Empty;
-    public string Cor { get; set; } = "#5b6b82";
+    public string Cor { get; set; } = "#4a4a4a";
 }
 
 public class ResumoCategoriaViewModel
 {
     public string Nome { get; set; } = string.Empty;
-    public string Cor { get; set; } = "#5b6b82";
+    public string Cor { get; set; } = "#4a4a4a";
     public int Quantidade { get; set; }
     public int Percentual { get; set; }
 }
@@ -118,7 +166,7 @@ public class DispositivoDetalheViewModel
     public string Codigo { get; set; } = string.Empty;
     public string Produto { get; set; } = string.Empty;
     public string Categoria { get; set; } = string.Empty;
-    public string CategoriaCor { get; set; } = "#5b6b82";
+    public string CategoriaCor { get; set; } = "#4a4a4a";
     public string TextoSobre => CoresHelper.TextoSobre(CategoriaCor);
     public StatusDispositivo Status { get; set; }
     public DateTime? UltimaAtualizacao { get; set; }

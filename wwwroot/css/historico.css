@@ -1,0 +1,61 @@
+/* SGD • Histórico de movimentações
+   Usa só as variáveis do global.css (tema escuro); cabeçalho, indicadores e card vêm dos componentes globais. */
+
+.stat b.sm { font-size: 1.05rem; }
+.hist-card { padding: 1.1rem 1.2rem 1.2rem; }
+.hist-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.hist-card__head h2 { margin: 0; }
+.hist-card__head .sub { margin: .25rem 0 0; font-size: .85rem; color: var(--muted); }
+.hist-count { padding: .3rem .8rem; border-radius: 999px; background: color-mix(in srgb, var(--acc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--acc) 45%, transparent); font-size: .78rem; font-weight: 600; color: var(--text); white-space: nowrap; }
+
+/* Tabela (reaproveita .tw do global; aqui só os detalhes das células) */
+.hist-table { min-width: 980px; }
+.hist-date, .hist-table td:nth-child(2) { white-space: nowrap; }
+.hist-date strong, .hist-date span, .hist-muted { display: block; }
+.hist-date span, .hist-muted { margin-top: .2rem; color: var(--muted); font-size: .76rem; }
+.hist-reason { max-width: 280px; min-width: 160px; color: var(--text-soft); line-height: 1.45; }
+
+/* Responsável: nome + selo do perfil (cores da paleta) */
+.hist-user { white-space: nowrap; }
+.hist-user strong { display: block; }
+.hist-perfil { display: inline-block; margin-top: .25rem; padding: .1rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 600; color: var(--text);
+  --c: var(--muted);
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); }
+.hist-perfil--programador { --c: var(--vermelho-baldan); }
+.hist-perfil--projetista { --c: var(--sabedoria-milenar); }
+.hist-perfil--operacional { --c: var(--forca-agro); }
+.hist-perfil--gerente { --c: var(--sol-colheita); }
+
+/* Aviso de escopo (Projetista / Operacional) */
+.hist-scope { display: flex; align-items: center; gap: .5rem; margin-bottom: var(--gap-sm); padding: .6rem .9rem; border-radius: var(--radius-sm); font-size: .85rem; color: var(--text-soft);
+  background: color-mix(in srgb, var(--acc) 10%, transparent); border: 1px solid color-mix(in srgb, var(--acc) 40%, transparent); }
+.hist-scope svg { width: 18px; height: 18px; flex: none; }
+
+/* Selos de tipo e de status: mesma lógica de cor dos .pill do restante do site */
+.hist-type, .hist-status { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .7rem; border-radius: 6px; font-size: .75rem; font-weight: 600; white-space: nowrap;
+  --c: var(--muted);
+  color: var(--text);
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); }
+.hist-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.hist-type--liberacao { --c: var(--c-liberacao-fg); }
+.hist-type--preventiva { --c: var(--c-preventiva-fg); }
+.hist-type--corretiva { --c: var(--c-corretiva-fg); }
+.hist-status--emandamento { --c: var(--forca-agro); }
+.hist-status--aguardandooperador, .hist-status--aguardandoaprovacao { --c: var(--amber); }
+.hist-status--reprovado { --c: var(--red); }
+.hist-status--aprovado { --c: var(--green); }
+
+.hist-open { color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.hist-open:hover { color: var(--text); }
+
+.hist-empty { min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--muted); gap: .5rem; border: 1px dashed var(--line); border-radius: var(--radius); }
+.hist-empty svg { width: 32px; height: 32px; }
+.hist-empty strong { color: var(--text); }
+.hist-empty p { font-size: .85rem; }
+.hist-footnote { margin-top: .8rem; color: var(--muted); font-size: .76rem; }
+
+@media (max-width: 680px) {
+.hist-card { padding: .9rem; }
+}

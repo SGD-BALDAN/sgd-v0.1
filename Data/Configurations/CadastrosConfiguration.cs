@@ -11,7 +11,7 @@ public class UsuarioConfiguration : IEntityTypeConfiguration<Usuario>
         b.ToTable("usuarios");
         b.HasKey(x => x.IdUsuario);
         b.Property(x => x.Nome).HasMaxLength(150).IsRequired();
-        b.Property(x => x.Re).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Re).HasColumnType("varchar(5)").IsRequired();   // RE: exatamente 5 dígitos numéricos
         b.Property(x => x.SenhaHash).HasMaxLength(255).IsRequired();
         b.Property(x => x.Perfil).HasConversion<string>().HasMaxLength(20).IsRequired();
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
@@ -41,6 +41,28 @@ public class CategoriaConfiguration : IEntityTypeConfiguration<Categoria>
         b.Property(x => x.Cor).HasColumnType("char(7)").IsRequired();
         b.HasIndex(x => x.Nome).IsUnique();
         b.HasIndex(x => x.Cor).IsUnique();
+    }
+}
+
+public class DescricaoMedidaOpcaoConfiguration : IEntityTypeConfiguration<DescricaoMedidaOpcao>
+{
+    public void Configure(EntityTypeBuilder<DescricaoMedidaOpcao> b)
+    {
+        b.ToTable("descricoes_medida");
+        b.HasKey(x => x.IdDescricao);
+        b.Property(x => x.Nome).HasMaxLength(30).IsRequired();
+        b.HasIndex(x => x.Nome).IsUnique();
+    }
+}
+
+public class MetodoInstrumentoOpcaoConfiguration : IEntityTypeConfiguration<MetodoInstrumentoOpcao>
+{
+    public void Configure(EntityTypeBuilder<MetodoInstrumentoOpcao> b)
+    {
+        b.ToTable("metodos_instrumento");
+        b.HasKey(x => x.IdMetodo);
+        b.Property(x => x.Nome).HasMaxLength(30).IsRequired();
+        b.HasIndex(x => x.Nome).IsUnique();
     }
 }
 

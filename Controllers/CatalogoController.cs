@@ -20,6 +20,8 @@ public class CatalogoController : Controller
     {
         Produtos = await _catalogo.ListarProdutosAsync(),
         Categorias = await _catalogo.ListarCategoriasAsync(),
+        Descricoes = await _catalogo.ListarDescricoesAsync(),
+        Metodos = await _catalogo.ListarMetodosAsync(),
         CorSugerida = await _catalogo.SugerirCorAsync()
     });
 
@@ -38,6 +40,47 @@ public class CatalogoController : Controller
     [HttpPost("categorias/alterar")]
     public async Task<IActionResult> AlterarCategoria(int id, bool ativa) =>
         Voltar(await _catalogo.AlterarCategoriaAsync(id, ativa), ativa ? "Categoria reativada." : "Categoria desativada.", "tiposCard");
+    [HttpPost("produtos/renomear")]
+    public async Task<IActionResult> RenomearProduto(int id, string? nome) =>
+    Voltar(await _catalogo.RenomearProdutoAsync(id, nome), "Produto atualizado.", "produtosCard");
+
+    [HttpPost("categorias/editar")]
+    public async Task<IActionResult> EditarCategoria(int id, string? nome, string? cor) =>
+        Voltar(await _catalogo.EditarCategoriaAsync(id, nome, cor), "Categoria atualizada.", "tiposCard");
+
+    // ------------------------------------------------------------------ descrições de medida
+    [HttpPost("descricoes")]
+    public async Task<IActionResult> CriarDescricao(string? nome) =>
+        Voltar(await _catalogo.CriarDescricaoAsync(nome), "Descrição adicionada.", "descricoesCard");
+
+    [HttpPost("descricoes/editar")]
+    public async Task<IActionResult> EditarDescricao(int id, string? nome) =>
+        Voltar(await _catalogo.RenomearDescricaoAsync(id, nome), "Descrição atualizada.", "descricoesCard");
+
+    [HttpPost("descricoes/alterar")]
+    public async Task<IActionResult> AlterarDescricao(int id, bool ativo) =>
+        Voltar(await _catalogo.AlterarDescricaoAsync(id, ativo), ativo ? "Descrição reativada." : "Descrição desativada.", "descricoesCard");
+
+    [HttpPost("descricoes/excluir")]
+    public async Task<IActionResult> ExcluirDescricao(int id) =>
+        Voltar(await _catalogo.ExcluirDescricaoAsync(id), "Descrição excluída.", "descricoesCard");
+
+    // ------------------------------------------------------------------ métodos / instrumentos
+    [HttpPost("metodos")]
+    public async Task<IActionResult> CriarMetodo(string? nome) =>
+        Voltar(await _catalogo.CriarMetodoAsync(nome), "Método/instrumento adicionado.", "metodosCard");
+
+    [HttpPost("metodos/editar")]
+    public async Task<IActionResult> EditarMetodo(int id, string? nome) =>
+        Voltar(await _catalogo.RenomearMetodoAsync(id, nome), "Método/instrumento atualizado.", "metodosCard");
+
+    [HttpPost("metodos/alterar")]
+    public async Task<IActionResult> AlterarMetodo(int id, bool ativo) =>
+        Voltar(await _catalogo.AlterarMetodoAsync(id, ativo), ativo ? "Método/instrumento reativado." : "Método/instrumento desativado.", "metodosCard");
+
+    [HttpPost("metodos/excluir")]
+    public async Task<IActionResult> ExcluirMetodo(int id) =>
+        Voltar(await _catalogo.ExcluirMetodoAsync(id), "Método/instrumento excluído.", "metodosCard");
 
     private IActionResult Voltar(Resultado resultado, string sucesso, string ancora)
     {

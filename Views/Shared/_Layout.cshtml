@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SGD • @(ViewData["Title"] ?? "Sistema de Gestão de Dispositivos")</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,800&family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+  @* Tema claro/escuro: aplicado antes da pintura para não "piscar". Sem escolha salva, segue o sistema. *@
+  <script>(function(){try{var t=localStorage.getItem('sgd-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <link rel="stylesheet" href="~/css/fonts.css" asp-append-version="true" />
   <link rel="stylesheet" href="~/css/global.css" asp-append-version="true" />
   <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
   @await RenderSectionAsync("Styles", required: false)
 </head>
-<body class="@(ViewData["Tema"] ?? "t-red")" data-tipo="@ViewData["Tipo"]">
+<body class="@(ViewData["Tema"] ?? "t-brand")" data-tipo="@ViewData["Tipo"]">
   <div class="app">
     <aside class="side" id="side">@await Html.PartialAsync("_Nav")</aside>
     <div>
@@ -19,6 +19,7 @@
       @RenderBody()
     </div>
   </div>
+  <script src="~/js/theme.js" asp-append-version="true"></script>
   <script src="~/js/sgd-ui.js" asp-append-version="true"></script>
   @await RenderSectionAsync("Scripts", required: false)
 </body>

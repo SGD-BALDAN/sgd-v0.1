@@ -1,0 +1,35 @@
+@model LaudosListaViewModel
+@{
+    // Todos os filtros ficam dentro do botão "Filtros" (painel). Categorias: só as que aparecem na lista.
+    var filtros = new FiltrosViewModel { Placeholder = "Buscar por número do dispositivo, produto ou ordem de serviço…" };
+    filtros.Grupos.Add(new FiltroGrupo
+    {
+        Nome = "status",
+        Titulo = "Status",
+        Opcoes = Enum.GetValues<StatusLaudo>().Select(s => new FiltroOpcao { Valor = s.ToString(), Rotulo = s.Rotulo() }).ToList()
+    });
+    filtros.Grupos.Add(new FiltroGrupo
+    {
+        Nome = "categoria",
+        Titulo = "Categoria",
+        Opcoes = Model.Laudos.Select(l => l.Dispositivo.Categoria).GroupBy(c => c.IdCategoria).Select(g => g.First())
+            .OrderBy(c => c.Nome).Select(c => new FiltroOpcao { Valor = c.Nome.ToLowerInvariant(), Rotulo = c.Nome, Cor = c.Cor }).ToList()
+    });
+    filtros.Periodos.Add(new FiltroPeriodo { Titulo = "Última atualização", NomeDe = "de", NomeAte = "ate" });
+}
+ <section class="stats">
+  <div class="stat"><span data-ic="file"></span><div><small>Em andamento</small><b id="sAnd">@Model.EmAndamento</b></div></div>
+  <div class="stat"><span data-ic="clock"></span><div><small>Aguardando gestão aprovar</small><b id="sPend">@Model.AguardandoAprovacao</b></div></div>
+  <div class="stat"><span data-ic="warn"></span><div><small>Refazer laudo</small><b id="sRedo">@Model.Reprovados</b></div></div>
+  <div class="stat"><span data-ic="target"></span><div><small>Aprovados</small><b id="sApr">@Model.Aprovados</b></div></div>
+  <div class="stat"><div><small>Fila de laudos</small><b id="sUso">@(Model.PercentualFila)%</b><small id="sUsoTxt">@(Model.PodeCriar ? Model.Fila + " de " + Model.LimiteFila : "")</small></div></div>
+ </section>
+ <div class="head"><h2>Meus laudos <span class="pill pill--count" id="n">@Model.Laudos.Count</span></h2></div>
+ @await Html.PartialAsync("_Filtros", filtros)
+ <div class="tw"><table><thead><tr><th>Número do Dispositivo</th><th>Produto</th><th>Categoria</th><th>Última atualização</th><th>Status</th><th>Ações</th></tr></thead><tbody id="rows">
+@foreach (var laudo in Model.Laudos)
+{
+    @await Html.PartialAsync("_LaudoLinhaLista", laudo, new ViewDataDictionary(ViewData) { { "EhOperador", Model.EhOperador } })
+}
+  <tr id="vazio" hidden="@(Model.Laudos.Any())"><td colspan="6" class="empty">Nenhum laudo encontrado. Ajuste a busca ou os filtros.</td></tr>
+ </tbody></table></div>

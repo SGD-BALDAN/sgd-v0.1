@@ -45,28 +45,56 @@ public class DispositivoService : IDispositivoService
             .FirstOrDefaultAsync(d => d.Codigo == codigo);
     }
 
+    private sealed class LaudoLinha
+    {
+        public int IdLaudo { get; set; }
+        public int IdDispositivo { get; set; }
+        public TipoLaudo Tipo { get; set; }
+        public StatusLaudo Status { get; set; }
+        public DateTime DataInicio { get; set; }
+        public DateTime DataAtualizacao { get; set; }
+    }
+
     public async Task<DispositivosIndexViewModel> ListarAsync()
     {
         var dispositivos = await _db.Dispositivos.AsNoTracking()
             .Include(d => d.Produto).Include(d => d.Categoria)
             .OrderBy(d => d.Codigo).ToListAsync();
         var laudos = await _db.Laudos.AsNoTracking()
-            .Select(l => new { l.IdLaudo, l.IdDispositivo, l.Tipo, l.Status, l.DataAtualizacao })
+            .Select(l => new LaudoLinha
+            {
+                IdLaudo = l.IdLaudo, IdDispositivo = l.IdDispositivo, Tipo = l.Tipo,
+                Status = l.Status, DataInicio = l.DataInicio, DataAtualizacao = l.DataAtualizacao
+            })
             .ToListAsync();
         var aprovacoes = await _db.LaudoHistorico.AsNoTracking()
             .Where(h => h.Status == StatusLaudo.Aprovado)
             .Select(h => new { h.IdLaudo, h.DataHora })
             .ToListAsync();
         var ultimaAprovacao = aprovacoes.GroupBy(a => a.IdLaudo).ToDictionary(g => g.Key, g => g.Max(x => x.DataHora));
+        var laudosPorDispositivo = laudos.GroupBy(l => l.IdDispositivo).ToDictionary(g => g.Key, g => g.ToList());
+
+        // Data fim = dia em que o laudo foi aprovado; enquanto não aprovado não há data fim.
+        LaudoResumoViewModel Resumo(TipoLaudo? tipo, LaudoLinha? l)
+        {
+            DateTime? fim = null;
+            if (l != null && l.Status == StatusLaudo.Aprovado && ultimaAprovacao.TryGetValue(l.IdLaudo, out var aprovadoEm))
+                fim = aprovadoEm;
+            return new LaudoResumoViewModel
+            {
+                Tipo = tipo, IdLaudo = l?.IdLaudo, Status = l?.Status, DataInicio = l?.DataInicio, DataFim = fim
+            };
+        }
 
         var itens = new List<DispositivoListaItemViewModel>();
         foreach (var d in dispositivos)
         {
-            var ls = laudos.Where(l => l.IdDispositivo == d.IdDispositivo).OrderByDescending(l => l.DataAtualizacao).ToList();
+            var ls = (laudosPorDispositivo.TryGetValue(d.IdDispositivo, out var lista) ? lista : new List<LaudoLinha>())
+                .OrderByDescending(l => l.DataAtualizacao).ToList();
             var aprovados = ls.Where(l => l.Status == StatusLaudo.Aprovado).ToList();
             DateTime? ultima = aprovados.Count == 0 ? null
                 : aprovados.Where(l => ultimaAprovacao.ContainsKey(l.IdLaudo)).Select(l => (DateTime?)ultimaAprovacao[l.IdLaudo]).Max();
-            int? Ultimo(TipoLaudo t) => ls.Where(l => l.Tipo == t).Select(l => (int?)l.IdLaudo).FirstOrDefault();
+            LaudoLinha? Ultimo(TipoLaudo t) => ls.FirstOrDefault(l => l.Tipo == t);
 
             itens.Add(new DispositivoListaItemViewModel
             {
@@ -75,22 +103,27 @@ public class DispositivoService : IDispositivoService
                 Categoria = d.Categoria.Nome,
                 CategoriaCor = d.Categoria.Cor,
                 Status = d.Status,
-                UltimaAtualizacao = ultima,
+                UltimaAtualizacao = ultima, // só para ordenar a lista; a tela mostra início/fim do laudo
                 StatusMaisRecente = ls.Count == 0 ? null : ls[0].Status,
                 AprovadosLiberacao = aprovados.Count(l => l.Tipo == TipoLaudo.Liberacao),
                 AprovadosPreventiva = aprovados.Count(l => l.Tipo == TipoLaudo.Preventiva),
                 AprovadosCorretiva = aprovados.Count(l => l.Tipo == TipoLaudo.Corretiva),
-                UltimoLiberacao = Ultimo(TipoLaudo.Liberacao),
-                UltimoPreventiva = Ultimo(TipoLaudo.Preventiva),
-                UltimoCorretiva = Ultimo(TipoLaudo.Corretiva)
+                UltimoLiberacao = Ultimo(TipoLaudo.Liberacao)?.IdLaudo,
+                UltimoPreventiva = Ultimo(TipoLaudo.Preventiva)?.IdLaudo,
+                UltimoCorretiva = Ultimo(TipoLaudo.Corretiva)?.IdLaudo,
+                Geral = ls.Count == 0 ? Resumo(null, null) : Resumo(ls[0].Tipo, ls[0]),
+                PorTipo = Enum.GetValues<TipoLaudo>().ToDictionary(t => t, t => Resumo(t, Ultimo(t)))
             });
         }
 
-        var categorias = await _db.Categorias.AsNoTracking().Where(c => c.Ativo).OrderBy(c => c.Nome).ToListAsync();
+        // Filtro de categoria: todas as categorias que têm dispositivo (inclusive as desativadas depois).
+        var categorias = itens.GroupBy(i => new { i.Categoria, i.CategoriaCor })
+            .Select(g => new CategoriaOpcaoViewModel { Nome = g.Key.Categoria, Cor = g.Key.CategoriaCor })
+            .OrderBy(c => c.Nome).ToList();
         return new DispositivosIndexViewModel
         {
             Itens = itens.OrderByDescending(i => i.UltimaAtualizacao ?? DateTime.MinValue).ThenBy(i => i.Codigo).ToList(),
-            Categorias = categorias.Select(c => new CategoriaOpcaoViewModel { Nome = c.Nome, Cor = c.Cor }).ToList()
+            Categorias = categorias
         };
     }
 
@@ -157,11 +190,11 @@ public class DispositivoService : IDispositivoService
                 Medidas = completo.Medidas.OrderBy(m => m.Numero).Select(m => new MedidaLeituraViewModel
                 {
                     Numero = m.Numero,
-                    Descricao = m.Descricao?.Rotulo(),
+                    Descricao = m.Descricao,
                     Especificacao = m.Especificacao,
                     Minimo = m.LimiteMin,
                     Maximo = m.LimiteMax,
-                    Metodo = m.MetodoInstrumento?.Rotulo(),
+                    Metodo = m.MetodoInstrumento,
                     Medicao = m.Medicao,
                     Resultado = m.Resultado.Rotulo()
                 }).ToList(),

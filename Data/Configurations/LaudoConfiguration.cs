@@ -61,11 +61,11 @@ public class MedidaEspecificacaoConfiguration : IEntityTypeConfiguration<MedidaE
     {
         b.ToTable("medidas_especificacoes");
         b.HasKey(x => x.IdMedida);
-        b.Property(x => x.Descricao).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Descricao).HasMaxLength(30);
         b.Property(x => x.Especificacao).HasMaxLength(30);
         b.Property(x => x.LimiteMin).HasColumnType("decimal(10,4)");
         b.Property(x => x.LimiteMax).HasColumnType("decimal(10,4)");
-        b.Property(x => x.MetodoInstrumento).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.MetodoInstrumento).HasMaxLength(30);
         b.Property(x => x.Medicao).HasColumnType("decimal(10,4)");
         b.Property(x => x.Resultado).HasConversion<string>().HasMaxLength(20).IsRequired();
         b.HasOne(x => x.Laudo).WithMany(l => l.Medidas).HasForeignKey(x => x.IdLaudo).OnDelete(DeleteBehavior.Cascade);

@@ -53,6 +53,15 @@ public static class RotulosLaudo
         _ => t.ToString()
     };
 
+    /// <summary>Nome do tipo com inicial maiúscula (Liberação, Preventiva, Corretiva).</summary>
+    public static string Titulo(this TipoLaudo t) => t switch
+    {
+        TipoLaudo.Liberacao => "Liberação",
+        TipoLaudo.Preventiva => "Preventiva",
+        TipoLaudo.Corretiva => "Corretiva",
+        _ => t.ToString()
+    };
+
     public static string Sigla(this TipoLaudo t) => t switch
     {
         TipoLaudo.Liberacao => "LIB",
@@ -66,19 +75,6 @@ public static class RotulosLaudo
 
     public static bool TentarObterTipo(string? slug, out TipoLaudo tipo) =>
         Enum.TryParse(slug, ignoreCase: true, out tipo) && Enum.IsDefined(typeof(TipoLaudo), tipo);
-
-    public static string Rotulo(this DescricaoMedida d) => d switch
-    {
-        DescricaoMedida.Diametro => "Diâmetro",
-        DescricaoMedida.Posicao => "Posição",
-        _ => d.ToString()
-    };
-
-    public static string Rotulo(this MetodoInstrumento m) => m switch
-    {
-        MetodoInstrumento.Paquimetro => "Paquímetro",
-        _ => m.ToString()
-    };
 
     public static string Rotulo(this ResultadoMedida r) => r switch
     {

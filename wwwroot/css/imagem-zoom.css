@@ -1,0 +1,42 @@
+﻿/* SGD • Imagens de anexo: moldura que mostra a imagem inteira (qualquer proporção/tamanho) + lupa e visualizador. */
+
+/* ---------- Moldura ---------- */
+.zmwrap { position: relative; display: block; overflow: hidden; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); }
+.zmwrap > img { display: block; width: 100%; height: 100%; max-width: none !important; max-height: none !important; object-fit: contain !important; border-radius: 0; cursor: zoom-in; }
+
+/* Desenho técnico: preenche a largura do cartão, altura fixa, sem cortar nem distorcer */
+#prev { display: block; width: 100%; }
+#prev > img,
+#prev .zmwrap { width: 100%; height: clamp(240px, 46vh, 460px); }
+#prev > img { object-fit: contain !important; max-width: none !important; max-height: none !important; background: #fff; border-radius: 8px; }
+#prev .zmwrap { background: #fff; }
+.drop #prev .zmwrap, .drop #prev > img { margin-top: .25rem; }
+
+/* Fotos da corretiva: grade de quadros iguais */
+.sgd-corretiva-ocorrencia-visualizacao { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.sgd-corretiva-ocorrencia-visualizacao:empty { display: none; }
+.sgd-corretiva-ocorrencia-visualizacao .zmwrap,
+.sgd-corretiva-ocorrencia-visualizacao > img { width: 100%; aspect-ratio: 4 / 3; }
+.sgd-corretiva-ocorrencia-visualizacao > img { object-fit: contain !important; max-width: none !important; max-height: none !important; background: var(--panel-2); border: 1px solid var(--line); }
+
+/* ---------- Botão da lupa ---------- */
+.zmbtn { position: absolute; right: 8px; bottom: 8px; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .72); color: #fff; cursor: zoom-in; backdrop-filter: blur(2px); transition: background .15s, transform .15s; }
+.zmbtn:hover, .zmbtn:focus-visible { background: var(--acc); color: var(--on-acc, #fff); transform: scale(1.06); }
+.zmbtn svg { width: 18px; height: 18px; }
+
+/* ---------- Visualizador ---------- */
+.zm { color-scheme: dark; --text: #fff; --text-soft: var(--cinza-cristal); --muted: var(--cinza-rocha); --panel: color-mix(in srgb, var(--cinza-aco) 44%, #000); --panel-2: color-mix(in srgb, var(--cinza-aco) 32%, #000); --line: color-mix(in srgb, var(--cinza-aco) 85%, #000); position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; background: rgba(0, 0, 0, .94); }
+.zm[hidden] { display: none; }
+.zm__bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem 1rem; background: color-mix(in srgb, var(--panel-2) 90%, transparent); border-bottom: 1px solid var(--line); }
+.zm__nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); font-size: .9rem; }
+.zm__ctrl { display: flex; align-items: center; gap: .35rem; flex: none; }
+.zm__ctrl button { min-width: 36px; height: 36px; padding: 0 .6rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 600 .85rem var(--font); cursor: pointer; }
+.zm__ctrl button:hover { border-color: var(--acc); }
+.zm__ctrl button svg { width: 18px; height: 18px; }
+.zm__pct { min-width: 52px; text-align: center; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.zm__stage { position: relative; flex: 1; overflow: hidden; cursor: grab; touch-action: none; }
+.zm__stage.zm--arrastando { cursor: grabbing; }
+.zm__img { position: absolute; left: 0; top: 0; max-width: none; max-height: none; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; background: #fff; will-change: transform; }
+.zm__dica { padding: .4rem 1rem; text-align: center; color: var(--muted); font-size: .74rem; background: color-mix(in srgb, var(--panel-2) 90%, transparent); border-top: 1px solid var(--line); }
+body.zm-aberto { overflow: hidden; }
+@media (max-width: 600px) { .zm__dica { display: none; } .zm__nome { display: none; } .zm__bar { justify-content: center; } }

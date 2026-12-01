@@ -1,0 +1,44 @@
+/* ==========================================================
+   SGD • Fonte institucional: Effra (única fonte do sistema)
+   ----------------------------------------------------------
+   Coloque os arquivos da fonte em wwwroot/fonts/ com estes nomes
+   (woff2 é o ideal; woff/ttf/otf também funcionam):
+     Effra-Light.woff2      (300)
+     Effra-Regular.woff2    (400)
+     Effra-Medium.woff2     (500)
+     Effra-Bold.woff2       (700)
+   Se a Effra estiver instalada no computador, ela é usada direto (local()).
+   Sem os arquivos, o navegador cai para Segoe UI / system-ui.
+   ========================================================== */
+@font-face {
+  font-family: 'Effra'; font-style: normal; font-weight: 300; font-display: swap;
+  src: local('Effra Light'), local('Effra-Light'),
+       url('../fonts/Effra-Light.woff2') format('woff2'),
+       url('../fonts/Effra-Light.woff') format('woff'),
+       url('../fonts/Effra-Light.ttf') format('truetype'),
+       url('../fonts/Effra-Light.otf') format('opentype');
+}
+@font-face {
+  font-family: 'Effra'; font-style: normal; font-weight: 400; font-display: swap;
+  src: local('Effra'), local('Effra Regular'), local('Effra-Regular'),
+       url('../fonts/Effra-Regular.woff2') format('woff2'),
+       url('../fonts/Effra-Regular.woff') format('woff'),
+       url('../fonts/Effra-Regular.ttf') format('truetype'),
+       url('../fonts/Effra-Regular.otf') format('opentype');
+}
+@font-face {
+  font-family: 'Effra'; font-style: normal; font-weight: 500; font-display: swap;
+  src: local('Effra Medium'), local('Effra-Medium'),
+       url('../fonts/Effra-Medium.woff2') format('woff2'),
+       url('../fonts/Effra-Medium.woff') format('woff'),
+       url('../fonts/Effra-Medium.ttf') format('truetype'),
+       url('../fonts/Effra-Medium.otf') format('opentype');
+}
+@font-face {
+  font-family: 'Effra'; font-style: normal; font-weight: 700; font-display: swap;
+  src: local('Effra Bold'), local('Effra-Bold'),
+       url('../fonts/Effra-Bold.woff2') format('woff2'),
+       url('../fonts/Effra-Bold.woff') format('woff'),
+       url('../fonts/Effra-Bold.ttf') format('truetype'),
+       url('../fonts/Effra-Bold.otf') format('opentype');
+}

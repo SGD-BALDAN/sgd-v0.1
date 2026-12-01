@@ -1,0 +1,60 @@
+﻿@model CatalogoSecaoViewModel
+@{
+    var itens = Model.Itens.OrderByDescending(x => x.Ativo).ThenBy(x => x.Nome).ToList();
+    var ativos = itens.Count(x => x.Ativo);
+    var masculino = Model.Rotulo.StartsWith("método");
+    var rotuloNovo = (masculino ? "Novo " : "Nova ") + Model.Rotulo;
+    var contagem = ativos + (masculino ? " ativos" : " ativas") + " de " + itens.Count;
+}
+<section class="card cat-panel" id="@Model.Id" role="tabpanel">
+  <header class="cat-panel__head">
+    <span class="cat-panel__ic">@Html.Icon(Model.Icone)</span>
+    <div><h2>@Model.Titulo</h2><p class="sub">@Model.Descricao</p></div>
+  </header>
+
+  <form class="cat-novo" method="post" asp-controller="Catalogo" asp-action="@Model.AcaoCriar" autocomplete="off">
+    <div class="f cat-novo__nome"><label for="@(Model.Id)Nome">@rotuloNovo</label><input id="@(Model.Id)Nome" name="nome" maxlength="30" placeholder="@Model.Exemplo" required></div>
+    <button class="btn pri" type="submit"><span data-ic="plus"></span>Adicionar</button>
+  </form>
+
+  <div class="cat-tools">
+    <input type="search" data-filtro placeholder="Filtrar a lista…" aria-label="Filtrar @Model.Titulo">
+    <span class="cat-count">@contagem</span>
+  </div>
+
+  @if (itens.Count == 0)
+  {
+      <p class="empty">Nada cadastrado ainda. Use o campo acima para adicionar.</p>
+  }
+  else
+  {
+    <div class="cat-lista">
+      <div class="cat-row cat-row--cab" aria-hidden="true"><span>Nome</span><span>Uso</span><span>Situação</span><span>Ações</span></div>
+      @foreach (var o in itens)
+      {
+        <form method="post" class="cat-row @(o.Ativo ? "" : "cat-row--inativo")">
+          <input type="hidden" name="id" value="@o.Id" />
+          <input name="nome" value="@o.Nome" maxlength="30" aria-label="Nome" required />
+          <span class="cat-uso" title="Medidas de laudos que usam esta opção">@(o.EmUso == 1 ? "1 medida" : o.EmUso + " medidas")</span>
+          <span class="cat-status @(o.Ativo ? "cat-status--on" : "")">@(o.Ativo ? "Ativo" : "Inativo")</span>
+          <div class="cat-acoes">
+            <button type="submit" class="btn sm" formaction="@Url.Action(Model.AcaoEditar, "Catalogo")" title="Salvar o nome">Salvar</button>
+            @if (o.Ativo)
+            {
+                <button type="submit" class="btn sm cat-neutro" name="ativo" value="false" formaction="@Url.Action(Model.AcaoAlterar, "Catalogo")" title="Some dos laudos novos; os laudos já feitos continuam como estão">Desativar</button>
+            }
+            else
+            {
+                <button type="submit" class="btn sm cat-neutro" name="ativo" value="true" formaction="@Url.Action(Model.AcaoAlterar, "Catalogo")" title="Volta a aparecer nos laudos novos">Reativar</button>
+            }
+            @if (o.EmUso == 0)
+            {
+                <button type="submit" class="btn-icon" formaction="@Url.Action(Model.AcaoExcluir, "Catalogo")" data-confirmar="Excluir “@o.Nome” definitivamente?" aria-label="Excluir @o.Nome" title="Excluir (ninguém usa)">@Html.Icon("trash")</button>
+            }
+          </div>
+        </form>
+      }
+    </div>
+    <p class="cat-nota">Renomear atualiza também as medidas já gravadas. Só dá para excluir o que nenhuma medida usa; o resto pode ser desativado.</p>
+  }
+</section>

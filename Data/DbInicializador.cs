@@ -15,7 +15,17 @@ public static class DbInicializador
         try
         {
             if (config.GetValue<bool>("Database:AplicarMigrations"))
+            {
                 await db.Database.MigrateAsync();
+            }
+            else if ((await db.Database.GetPendingMigrationsAsync()).Any())
+            {
+                // Sem aplicação automática: recusa subir com o banco desatualizado, com instrução clara.
+                throw new InvalidOperationException(
+                    "Há migrations pendentes e Database:AplicarMigrations está desligado. " +
+                    "Aplique-as com 'dotnet ef database update' ou execute o script SQL gerado por " +
+                    "'dotnet ef migrations script --idempotent'. Detalhes em Data/Migrations/LEIA-ME.md.");
+            }
 
             await SemearCatalogoAsync(db);
             await SemearProgramadorAsync(db, config, logger);
@@ -32,14 +42,14 @@ public static class DbInicializador
         if (!await db.Categorias.AnyAsync())
         {
             db.Categorias.AddRange(
-                new Categoria { Nome = "Solda", Cor = "#7b4fd0" },
-                new Categoria { Nome = "Montagem", Cor = "#1f6fe0" },
-                new Categoria { Nome = "Matriz", Cor = "#c2410c" },
-                new Categoria { Nome = "Aferição", Cor = "#0f9d58" },
-                new Categoria { Nome = "Ferramenta de dobra", Cor = "#be185d" },
-                new Categoria { Nome = "Furadeira", Cor = "#12a3a8" },
-                new Categoria { Nome = "Usinagem", Cor = "#d98a1c" },
-                new Categoria { Nome = "Placa de moldagem", Cor = "#4d7c0f" });
+                new Categoria { Nome = "Solda", Cor = "#785994" },
+                new Categoria { Nome = "Montagem", Cor = "#334f5c" },
+                new Categoria { Nome = "Matriz", Cor = "#eb593b" },
+                new Categoria { Nome = "Aferição", Cor = "#59808a" },
+                new Categoria { Nome = "Ferramenta de dobra", Cor = "#c26669" },
+                new Categoria { Nome = "Furadeira", Cor = "#c2a3cf" },
+                new Categoria { Nome = "Usinagem", Cor = "#fcc208" },
+                new Categoria { Nome = "Placa de moldagem", Cor = "#ed7d52" });
         }
         if (!await db.Produtos.AnyAsync())
         {
@@ -64,10 +74,17 @@ public static class DbInicializador
             return;
         }
 
+        re = re.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(re, @"^[0-9]{5}$"))
+        {
+            logger.LogError("Seed:Programador:Re inválido: o RE deve ter exatamente 5 dígitos numéricos. Programador inicial não criado.");
+            return;
+        }
+
         var usuario = new Usuario
         {
             Nome = nome.Trim(),
-            Re = re.Trim(),
+            Re = re,
             Perfil = PerfilUsuario.Programador,
             Status = StatusUsuario.Ativo
         };

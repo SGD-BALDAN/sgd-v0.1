@@ -7,7 +7,7 @@
 .filters select { width: auto; min-width: 200px; }
 .custo { width: 110px; min-height: 34px; padding: .35rem .5rem; }
 .moeda { color: var(--muted); font-size: .8rem; margin-right: .3rem; }
-.dmp-link { color: var(--blue-link); text-decoration: underline; text-underline-offset: 3px; }
+.dmp-link { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
 .empty { text-align: center; color: var(--muted); padding: 2rem 1rem; }
 
 /* Tipos de dispositivo */
@@ -17,25 +17,28 @@
 .tipo-form .f:first-child { flex: 1; min-width: 220px; }
 .tipo-form input[type="color"] { width: 64px; padding: .2rem; cursor: pointer; }
 dialog { margin: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.4rem; width: min(480px, 92vw); }
-dialog::backdrop { background: rgba(0,0,0,.6); }
+dialog::backdrop { background: var(--scrim); }
 dialog form { display: grid; gap: var(--gap-sm); }
 
-/* Aprovação de novos usuários */
-#usuariosCard { margin-top: 1.25rem; }
-#usuariosCard .perfil-autorizado { min-width: 190px; max-width: 240px; }
-#usuariosCard td .btn { display: inline-flex; height: 34px; padding: 0 .7rem; margin: .15rem; font-size: .75rem; letter-spacing: .02em; text-transform: none; }
-#usuariosCard td .btn:not(.pri) { background: transparent; border: 1px solid var(--line); color: var(--text); box-shadow: none; }
-#usuariosCard table { min-width: 980px; }
-#usuariosCard th { padding: 1rem 1.8rem; letter-spacing: .07em; }
-#usuariosCard td { padding: 1rem 1.8rem; }
-#usuariosCard td .btn { margin: .15rem .35rem .15rem 0; }
+/* Aprovações — seções */
+html { scroll-behavior: smooth; }
+.apr-nav { display: flex; flex-wrap: wrap; gap: .5rem; }
+.apr-nav a { display: inline-flex; align-items: center; gap: .5rem; padding: .5rem .9rem; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text-soft); font-size: .85rem; font-weight: 600; }
+.apr-nav a:hover { border-color: var(--acc); color: var(--text); }
+.apr-nav svg { width: 16px; height: 16px; color: var(--acc-fg); }
+.apr-nav__n { min-width: 20px; height: 20px; padding: 0 .35rem; border-radius: 10px; background: var(--acc); color: var(--on-acc); font-size: .72rem; display: inline-grid; place-items: center; }
 
-/* Títulos dos cards (Laudos enviados / Solicitações de acesso) */
-.head--flush h2, #tiposCard h2, #produtosCard h2 { font-size: 1.55rem; }
-.head--flush h2 .pill { font-size: .95rem; vertical-align: middle; margin-left: .35rem; }
-#usuariosCard .card__lead { font-size: 1.05rem; margin-top: .45rem; }
-#tiposCard > h2, #produtosCard > h2 { margin-bottom: .8rem; }
-#tiposCard .card__lead, #produtosCard .card__lead { font-size: 1.05rem; margin-top: 0; }
+.apr-sec { padding: 0; overflow: hidden; scroll-margin-top: 1rem; }
+.apr-sec__head { display: flex; align-items: center; gap: .9rem; padding: 1.1rem 1.3rem; background: var(--panel-2); border-bottom: 1px solid var(--line); border-left: 4px solid var(--acc); }
+.apr-sec__ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--acc) 16%, transparent); color: var(--acc-fg); }
+.apr-sec__ic svg { width: 22px; height: 22px; }
+.apr-sec__tit h2 { margin: 0; font-size: 1.2rem; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.apr-sec__tit .sub { margin: .2rem 0 0; font-size: .88rem; color: var(--muted); }
+.apr-sec > .tw { margin: 1.1rem 1.3rem 1.3rem; }
+.apr-sec .btn { padding: .45rem .9rem; font-size: .8rem; }
+.apr-access .perfil-autorizado { min-width: 190px; max-width: 240px; }
+.apr-access td .btn { margin: .1rem .35rem .1rem 0; }
+.pill--inativo { --pill: var(--cinza-aco); }
 
 /* Subtítulo do topo da página (mesmo tamanho do "Confira os dados…") */
 main > .head .sub { font-size: 1.05rem; }

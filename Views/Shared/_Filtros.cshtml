@@ -1,0 +1,53 @@
+@model FiltrosViewModel
+<form class="flt" method="get" action="@(Model.Action ?? string.Empty)" data-filtros="@(Model.Servidor ? "servidor" : "cliente")" role="search">
+  <div class="flt__topo">
+    <div class="flt__barra">
+      <label class="search"><span data-ic="search"></span><input id="q" type="search" name="@Model.NomeBusca" value="@Model.Busca" placeholder="@Model.Placeholder" aria-label="Buscar" autocomplete="off" data-flt-busca></label>
+      <button type="button" class="btn flt__toggle" data-flt-toggle aria-expanded="false" aria-controls="fltPainel"><span data-ic="filter"></span>Filtros<b class="flt__n" data-flt-n hidden>0</b></button>
+      @if (Model.Servidor)
+      {
+          <button type="submit" class="btn pri">Buscar</button>
+      }
+    </div>
+
+    <div class="flt__painel" id="fltPainel" data-flt-painel role="group" aria-label="Filtros" hidden>
+      @foreach (var g in Model.Grupos)
+      {
+          <fieldset class="flt__sec" data-grupo="@g.Nome" data-titulo="@g.Titulo">
+            <legend>@g.Titulo</legend>
+            <div class="flt__opts">
+              @foreach (var o in g.Opcoes)
+              {
+                  <label class="flt__opt">
+                    <input type="@(g.Unico ? "radio" : "checkbox")" name="@g.Nome" value="@o.Valor" data-rotulo="@o.Rotulo" checked="@o.Marcado" />
+                    <span>@if (!string.IsNullOrEmpty(o.Cor)) { <i class="flt__cor" style="--c:@o.Cor"></i> }@o.Rotulo</span>
+                  </label>
+              }
+            </div>
+          </fieldset>
+      }
+      @foreach (var p in Model.Periodos)
+      {
+          <fieldset class="flt__sec flt__sec--datas" data-titulo="@p.Titulo">
+            <legend>@p.Titulo</legend>
+            <div class="flt__datas" data-flt-datas>
+              <label>De<input type="date" name="@p.NomeDe" value="@p.De" data-rotulo="@(p.Titulo) a partir de" /></label>
+              <label>Até<input type="date" name="@p.NomeAte" value="@p.Ate" data-rotulo="@(p.Titulo) até" /></label>
+            </div>
+          </fieldset>
+      }
+      <div class="flt__rodape">
+        <button type="button" class="btn" data-flt-limpar>Limpar filtros</button>
+        @if (Model.Servidor)
+        {
+            <button type="submit" class="btn pri">Aplicar filtros</button>
+        }
+        else
+        {
+            <button type="button" class="btn pri" data-flt-fechar>Concluir</button>
+        }
+      </div>
+    </div>
+  </div>
+  <div class="flt__chips" data-flt-chips hidden></div>
+</form>

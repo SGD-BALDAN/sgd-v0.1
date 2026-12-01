@@ -1,8 +1,34 @@
-@model CatalogoViewModel
+﻿@model CatalogoViewModel
 @{
     ViewData["Title"] = "Catálogo";
-    ViewData["Tema"] = "t-red";
+    ViewData["Tema"] = "t-brand";
     ViewData["Nav"] = "catalogo";
+
+    var categorias = Model.Categorias.OrderByDescending(c => c.Ativo).ThenBy(c => c.Nome).ToList();
+    var produtos = Model.Produtos.OrderByDescending(p => p.Ativo).ThenBy(p => p.Nome).ToList();
+
+    var descricoes = new CatalogoSecaoViewModel
+    {
+        Id = "descricoesCard", Titulo = "Descrições de medida", Icone = "target", Rotulo = "descrição", Exemplo = "Ex.: Profundidade",
+        Descricao = "Opções do campo “Descrição” das medidas (Altura, Largura...).",
+        AcaoCriar = "CriarDescricao", AcaoEditar = "EditarDescricao", AcaoAlterar = "AlterarDescricao", AcaoExcluir = "ExcluirDescricao",
+        Itens = Model.Descricoes
+    };
+    var metodos = new CatalogoSecaoViewModel
+    {
+        Id = "metodosCard", Titulo = "Métodos / instrumentos", Icone = "wrench", Rotulo = "método / instrumento", Exemplo = "Ex.: Micrômetro",
+        Descricao = "Opções do campo “Método / instrumento” das medidas (Paquímetro, Trena...).",
+        AcaoCriar = "CriarMetodo", AcaoEditar = "EditarMetodo", AcaoAlterar = "AlterarMetodo", AcaoExcluir = "ExcluirMetodo",
+        Itens = Model.Metodos
+    };
+
+    var abas = new (string Id, string Titulo, string Detalhe, string Icone, int Ativos, int Total)[]
+    {
+        ("tiposCard", "Categorias", "Tipos de dispositivo", "grid", categorias.Count(x => x.Ativo), categorias.Count),
+        ("produtosCard", "Produtos", "Campo “Produto”", "file", produtos.Count(x => x.Ativo), produtos.Count),
+        ("descricoesCard", "Descrições", "Medidas dos laudos", "target", Model.Descricoes.Count(x => x.Ativo), Model.Descricoes.Count),
+        ("metodosCard", "Métodos / instrumentos", "Medidas dos laudos", "wrench", Model.Metodos.Count(x => x.Ativo), Model.Metodos.Count)
+    };
 }
 
 @section Styles {
@@ -12,66 +38,111 @@
 }
 
 <main>
-  <div class="head"><span class="badge-ic" data-ic="grid"></span><div><h1>Catálogo</h1><p class="sub">Produtos e categorias usados nos laudos. Somente o Programador altera.</p></div></div>
+  <div class="head"><span class="badge-ic" data-ic="grid"></span><div><h1>Catálogo</h1><p class="sub">Listas usadas nos dispositivos e nos laudos. Somente o Programador altera.</p></div></div>
 
   @await Html.PartialAsync("_Alertas")
 
-  <section class="card" id="tiposCard">
-    <h2><span data-ic="grid"></span>Categorias de dispositivo</h2>
-    <p class="sub card__lead">Cada categoria tem uma cor própria, usada em todas as telas. Categorias desativadas deixam de aparecer nos laudos novos, mas os dispositivos já cadastrados continuam como estão.</p>
-    <div class="tipos">
-      @foreach (var c in Model.Categorias)
+  <div class="cat-tabs" role="tablist" aria-label="Listas do catálogo">
+    @foreach (var a in abas)
+    {
+        <button type="button" class="cat-tab" role="tab" data-alvo="@a.Id" aria-selected="false">
+          <span class="cat-tab__ic">@Html.Icon(a.Icone)</span>
+          <span class="cat-tab__txt"><b>@a.Titulo</b><small>@a.Detalhe</small></span>
+          <span class="cat-tab__n" title="@a.Ativos ativos de @a.Total">@a.Ativos</span>
+        </button>
+    }
+  </div>
+
+  @* ---------------------------------------------------------------- categorias *@
+  <section class="card cat-panel" id="tiposCard" role="tabpanel">
+    <header class="cat-panel__head">
+      <span class="cat-panel__ic">@Html.Icon("grid")</span>
+      <div><h2>Categorias de dispositivo</h2><p class="sub">Cada categoria tem uma cor própria, usada em todas as telas. Categorias desativadas deixam de aparecer nos laudos novos, mas os dispositivos já cadastrados continuam como estão.</p></div>
+    </header>
+
+    <form class="cat-novo" method="post" asp-controller="Catalogo" asp-action="CriarCategoria" autocomplete="off">
+      <div class="f cat-novo__nome"><label for="tipoNome">Nova categoria</label><input id="tipoNome" name="nome" maxlength="30" placeholder="Ex.: Gabarito de controle" required></div>
+      <div class="f cat-novo__cor"><label for="tipoCor">Cor</label><input id="tipoCor" name="cor" type="color" value="@Model.CorSugerida" aria-label="Cor da categoria"></div>
+      <button class="btn pri" type="submit"><span data-ic="plus"></span>Adicionar</button>
+    </form>
+
+    <div class="cat-tools">
+      <input type="search" data-filtro placeholder="Filtrar a lista…" aria-label="Filtrar categorias">
+      <span class="cat-count">@categorias.Count(x => x.Ativo) ativas de @categorias.Count</span>
+    </div>
+
+    <div class="cat-lista">
+      <div class="cat-row cat-row--cor cat-row--cab" aria-hidden="true"><span>Nome</span><span>Cor</span><span>Uso</span><span>Situação</span><span>Ações</span></div>
+      @foreach (var c in categorias)
       {
-          <span class="tipo-item @(c.Ativo ? "" : "tipo-item--inativo")">
-            <span class="pill" style="--pill:@c.Cor;color:@c.TextoSobre">@c.Nome</span>
-            <form method="post" asp-controller="Catalogo" asp-action="AlterarCategoria" class="inline-form">
-              <input type="hidden" name="id" value="@c.IdCategoria" />
-              <input type="hidden" name="ativa" value="@((!c.Ativo).ToString().ToLowerInvariant())" />
-              @if (c.Ativo)
-              {
-                  <button type="submit" class="btn-icon" aria-label="Desativar categoria @c.Nome" title="Desativar categoria">@Html.Icon("trash")</button>
-              }
-              else
-              {
-                  <button type="submit" class="btn sm" title="Reativar categoria">Reativar</button>
-              }
-            </form>
-          </span>
+        <form method="post" class="cat-row cat-row--cor @(c.Ativo ? "" : "cat-row--inativo")" style="--c:@c.Cor">
+          <input type="hidden" name="id" value="@c.IdCategoria" />
+          <input name="nome" value="@c.Nome" maxlength="30" aria-label="Nome da categoria" required />
+          <input name="cor" type="color" value="@c.Cor" aria-label="Cor da categoria" />
+          <span class="cat-uso" title="Dispositivos que usam esta categoria">@(c.EmUso == 1 ? "1 dispositivo" : c.EmUso + " dispositivos")</span>
+          <span class="cat-status @(c.Ativo ? "cat-status--on" : "")">@(c.Ativo ? "Ativa" : "Inativa")</span>
+          <div class="cat-acoes">
+            <button type="submit" class="btn sm" formaction="@Url.Action("EditarCategoria", "Catalogo")" title="Salvar nome e cor">Salvar</button>
+            @if (c.Ativo)
+            {
+                <button type="submit" class="btn sm cat-neutro" name="ativa" value="false" formaction="@Url.Action("AlterarCategoria", "Catalogo")" title="Some dos laudos novos">Desativar</button>
+            }
+            else
+            {
+                <button type="submit" class="btn sm cat-neutro" name="ativa" value="true" formaction="@Url.Action("AlterarCategoria", "Catalogo")" title="Volta a aparecer nos laudos novos">Reativar</button>
+            }
+          </div>
+        </form>
       }
     </div>
-    <form class="tipo-form" method="post" asp-controller="Catalogo" asp-action="CriarCategoria" autocomplete="off">
-      <div class="f"><label for="tipoNome">Nova categoria</label><input id="tipoNome" name="nome" maxlength="30" placeholder="Ex.: Gabarito de controle" required></div>
-      <div class="f"><label for="tipoCor">Cor</label><input id="tipoCor" name="cor" type="color" value="@Model.CorSugerida" aria-label="Cor da categoria"></div>
-      <button class="btn pri" type="submit">Adicionar categoria</button>
-    </form>
   </section>
 
-  <section class="card" id="produtosCard">
-    <h2><span data-ic="grid"></span>Produtos</h2>
-    <p class="sub card__lead">Lista usada no campo “Produto” dos laudos.</p>
-    <div class="tipos">
-      @foreach (var p in Model.Produtos)
+  @* ---------------------------------------------------------------- produtos *@
+  <section class="card cat-panel" id="produtosCard" role="tabpanel">
+    <header class="cat-panel__head">
+      <span class="cat-panel__ic">@Html.Icon("file")</span>
+      <div><h2>Produtos</h2><p class="sub">Lista usada no campo “Produto” dos laudos.</p></div>
+    </header>
+
+    <form class="cat-novo" method="post" asp-controller="Catalogo" asp-action="CriarProduto" autocomplete="off">
+      <div class="f cat-novo__nome"><label for="produtoNome">Novo produto</label><input id="produtoNome" name="nome" maxlength="40" placeholder="Ex.: Plataforma Traseira" required></div>
+      <button class="btn pri" type="submit"><span data-ic="plus"></span>Adicionar</button>
+    </form>
+
+    <div class="cat-tools">
+      <input type="search" data-filtro placeholder="Filtrar a lista…" aria-label="Filtrar produtos">
+      <span class="cat-count">@produtos.Count(x => x.Ativo) ativos de @produtos.Count</span>
+    </div>
+
+    <div class="cat-lista">
+      <div class="cat-row cat-row--cab" aria-hidden="true"><span>Nome</span><span>Uso</span><span>Situação</span><span>Ações</span></div>
+      @foreach (var p in produtos)
       {
-          <span class="tipo-item @(p.Ativo ? "" : "tipo-item--inativo")">
-            <span class="pill" style="--pill:#5b6b82">@p.Nome</span>
-            <form method="post" asp-controller="Catalogo" asp-action="AlterarProduto" class="inline-form">
-              <input type="hidden" name="id" value="@p.IdProduto" />
-              <input type="hidden" name="ativo" value="@((!p.Ativo).ToString().ToLowerInvariant())" />
-              @if (p.Ativo)
-              {
-                  <button type="submit" class="btn-icon" aria-label="Desativar produto @p.Nome" title="Desativar produto">@Html.Icon("trash")</button>
-              }
-              else
-              {
-                  <button type="submit" class="btn sm" title="Reativar produto">Reativar</button>
-              }
-            </form>
-          </span>
+        <form method="post" class="cat-row @(p.Ativo ? "" : "cat-row--inativo")">
+          <input type="hidden" name="id" value="@p.IdProduto" />
+          <input name="nome" value="@p.Nome" maxlength="40" aria-label="Nome do produto" required />
+          <span class="cat-uso" title="Dispositivos que usam este produto">@(p.EmUso == 1 ? "1 dispositivo" : p.EmUso + " dispositivos")</span>
+          <span class="cat-status @(p.Ativo ? "cat-status--on" : "")">@(p.Ativo ? "Ativo" : "Inativo")</span>
+          <div class="cat-acoes">
+            <button type="submit" class="btn sm" formaction="@Url.Action("RenomearProduto", "Catalogo")" title="Salvar o nome">Salvar</button>
+            @if (p.Ativo)
+            {
+                <button type="submit" class="btn sm cat-neutro" name="ativo" value="false" formaction="@Url.Action("AlterarProduto", "Catalogo")" title="Some dos laudos novos">Desativar</button>
+            }
+            else
+            {
+                <button type="submit" class="btn sm cat-neutro" name="ativo" value="true" formaction="@Url.Action("AlterarProduto", "Catalogo")" title="Volta a aparecer nos laudos novos">Reativar</button>
+            }
+          </div>
+        </form>
       }
     </div>
-    <form class="tipo-form" method="post" asp-controller="Catalogo" asp-action="CriarProduto" autocomplete="off">
-      <div class="f"><label for="produtoNome">Novo produto</label><input id="produtoNome" name="nome" maxlength="40" placeholder="Ex.: Plataforma Traseira" required></div>
-      <button class="btn pri" type="submit">Adicionar produto</button>
-    </form>
   </section>
+
+  @await Html.PartialAsync("_CatalogoOpcoes", descricoes)
+  @await Html.PartialAsync("_CatalogoOpcoes", metodos)
 </main>
+
+@section Scripts {
+    <script src="~/js/catalogo.js" asp-append-version="true"></script>
+}

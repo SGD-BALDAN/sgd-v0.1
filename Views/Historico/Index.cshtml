@@ -1,0 +1,94 @@
+@model HistoricoIndexViewModel
+@{
+    ViewData["Title"] = "Histórico";
+    ViewData["Tema"] = "t-brand";
+    ViewData["Nav"] = "historico";
+
+    // Filtro único (botão "Filtros"): aqui a busca é feita no servidor, então é um formulário GET.
+    var filtros = new FiltrosViewModel
+    {
+        Servidor = true,
+        Action = Url.Content("~/historico"),
+        NomeBusca = "busca",
+        Busca = Model.Busca,
+        Placeholder = "Buscar por OS, dispositivo, responsável ou motivo…"
+    };
+    filtros.Grupos.Add(new FiltroGrupo
+    {
+        Nome = "tipo",
+        Titulo = "Tipo de laudo",
+        Opcoes = Enum.GetValues<TipoLaudo>().Select(t => new FiltroOpcao { Valor = t.ToString(), Rotulo = t.Titulo(), Marcado = Model.Tipos.Contains(t) }).ToList()
+    });
+    filtros.Grupos.Add(new FiltroGrupo
+    {
+        Nome = "status",
+        Titulo = "Status",
+        Opcoes = Enum.GetValues<StatusLaudo>().Select(x => new FiltroOpcao { Valor = x.ToString(), Rotulo = x.Rotulo(), Marcado = Model.Statuses.Contains(x) }).ToList()
+    });
+    if (Model.VeTodos)
+    {
+        filtros.Grupos.Add(new FiltroGrupo
+        {
+            Nome = "perfil",
+            Titulo = "Perfil do responsável",
+            Opcoes = new[] { PerfilUsuario.Programador, PerfilUsuario.Projetista, PerfilUsuario.Operacional, PerfilUsuario.Gerente }
+                .Select(x => new FiltroOpcao { Valor = x.ToString(), Rotulo = x.ToString(), Marcado = Model.Perfis.Contains(x) }).ToList()
+        });
+    }
+    filtros.Periodos.Add(new FiltroPeriodo { Titulo = "Data da movimentação", NomeDe = "de", NomeAte = "ate", De = Model.De, Ate = Model.Ate });
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/historico.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/filtros.css" asp-append-version="true" />
+}
+
+<main>
+  <div class="head"><span class="badge-ic" data-ic="history"></span><div><h1>Histórico de movimentações</h1><p class="sub">@(Model.VeTodos ? "Acompanhe quem fez cada ação nos laudos: responsáveis, datas, status e motivos registrados." : "Acompanhe as movimentações dos seus laudos: datas, status e motivos registrados.")</p></div></div>
+  @if (!Model.VeTodos)
+  {
+    <div class="hist-scope"><span data-ic="target"></span>Você está vendo as movimentações dos laudos em que participa, inclusive as feitas por outros usuários.</div>
+  }
+
+  <section class="stats" aria-label="Resumo">
+    <div class="stat"><span data-ic="list"></span><div><small>Registros exibidos</small><b>@Model.TotalExibido</b></div></div>
+    <div class="stat"><span data-ic="clock"></span><div><small>Visão</small><b class="sm">@(Model.VeTodos ? "Todos os usuários" : "Meus laudos")</b></div></div>
+    <div class="stat"><span data-ic="database"></span><div><small>Limite da consulta</small><b class="sm">500 eventos</b></div></div>
+  </section>
+
+  @await Html.PartialAsync("_Filtros", filtros)
+
+  <section class="card hist-card">
+    <div class="hist-card__head"><div><h2>Movimentações</h2><p class="sub">@(Model.VeTodos ? "Ações de todos os usuários registradas automaticamente pelo sistema." : "Movimentações dos seus laudos registradas automaticamente pelo sistema.")</p></div><span class="hist-count">@Model.TotalExibido registro(s)</span></div>
+    @if (Model.Registros.Count == 0)
+    {
+      <div class="hist-empty"><span data-ic="inbox"></span><strong>Nenhum registro encontrado</strong><p>Tente alterar os filtros para localizar outras movimentações.</p></div>
+    }
+    else
+    {
+      <div class="tw"><table class="hist-table">
+        <thead><tr><th>Data e hora</th><th>Laudo / dispositivo</th><th>Tipo</th><th>Status</th><th>@(Model.VeTodos ? "Quem fez" : "Feito por")</th><th>Ação / observação</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var item in Model.Registros)
+        {
+          <tr>
+            <td class="hist-date"><strong>@item.DataHora.ToString("dd/MM/yyyy")</strong><span>@item.DataHora.ToString("HH:mm:ss")</span></td>
+            <td><strong>OS @(!string.IsNullOrWhiteSpace(item.OrdemServico) ? item.OrdemServico : "—")</strong><span class="hist-muted">Dispositivo @item.CodigoDispositivo</span></td>
+            <td><span class="hist-type hist-type--@item.Tipo.ToString().ToLowerInvariant()">@item.Tipo.Titulo()</span></td>
+            <td><span class="hist-status hist-status--@item.Status.ToString().ToLowerInvariant()">@item.Status.Rotulo()</span></td>
+            <td class="hist-user"><strong>@item.Usuario</strong><span class="hist-perfil hist-perfil--@item.PerfilUsuario.ToString().ToLowerInvariant()">@item.PerfilUsuario</span></td>
+            <td class="hist-reason">@(string.IsNullOrWhiteSpace(item.Motivo) ? "—" : item.Motivo)</td>
+            <td><a class="hist-open" href="@Url.Content("~/laudos/" + item.IdLaudo)" title="Abrir laudo">Abrir</a></td>
+          </tr>
+        }
+        </tbody>
+      </table></div>
+      <p class="hist-footnote">São exibidos até 500 eventos por consulta, do mais recente para o mais antigo.</p>
+    }
+  </section>
+</main>
+
+@section Scripts {
+    <script src="~/js/filtros.js" asp-append-version="true"></script>
+    <script>SGDFiltros.iniciar();</script>
+}

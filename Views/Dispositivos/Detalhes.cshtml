@@ -1,9 +1,9 @@
 @model DispositivoDetalheViewModel
 @{
     ViewData["Title"] = "Dispositivo " + Model.Codigo;
-    ViewData["Tema"] = "t-red";
+    ViewData["Tema"] = "t-brand";
     ViewData["Nav"] = "dispositivos";
-    var podeCriar = (User.IsInRole(Papeis.Projetista) || User.IsInRole(Papeis.Operacional) || User.IsInRole(Papeis.Programador))
+    var podeCriar = (User.IsInRole(Papeis.Projetista) || User.IsInRole(Papeis.Operacional))
                     && Model.Status != StatusDispositivo.Inativo;
     var pt = new System.Globalization.CultureInfo("pt-BR");
 }
@@ -42,17 +42,21 @@
       <section class="card"><h2><span data-ic="plus"></span>Novo laudo deste dispositivo</h2>
         <p class="sub card__lead">Medidas, checklist e desenho já registrados em outros laudos podem ser reaproveitados no formulário.</p>
         <div class="actions" style="justify-content:flex-start">
-          @foreach (var t in new[] { TipoLaudo.Liberacao, TipoLaudo.Corretiva, TipoLaudo.Preventiva })
-          {
-              if (t == TipoLaudo.Liberacao && Model.TemLiberacao)
-              {
-                  <span class="btn is-disabled" aria-disabled="true" title="Este dispositivo já tem laudo de liberação (só pode haver um)."><span data-ic="plus"></span>Laudo de @t.Rotulo()</span>
-              }
-              else
-              {
-                  <a class="btn" href="@(Url.Content("~/laudos/" + t.Slug() + "/novo") + "?codigo=" + Uri.EscapeDataString(Model.Codigo))"><span data-ic="plus"></span>Laudo de @t.Rotulo()</a>
-              }
-          }
+                @foreach (var t in new[] { TipoLaudo.Liberacao, TipoLaudo.Corretiva, TipoLaudo.Preventiva })
+                {
+                    // Projetista não pode criar laudos Corretiva.
+                    if (t == TipoLaudo.Corretiva && User.IsInRole(Papeis.Projetista))
+                        continue;
+
+                    if (t == TipoLaudo.Liberacao && Model.TemLiberacao)
+                    {
+                        <span class="btn is-disabled" aria-disabled="true" title="Este dispositivo já tem laudo de liberação (só pode haver um)."><span data-ic="plus"></span>Laudo de @t.Rotulo()</span>
+                    }
+                    else
+                    {
+                        <a class="btn" href="@(Url.Content("~/laudos/" + t.Slug() + "/novo") + "?codigo=" + Uri.EscapeDataString(Model.Codigo))"><span data-ic="plus"></span>Laudo de @t.Rotulo()</a>
+                    }
+                }
         </div>
       </section>
   }

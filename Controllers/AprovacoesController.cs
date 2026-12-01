@@ -1,22 +1,20 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using SgdBaldan.Data;
-using SgdBaldan.Models.Enums;
 using SgdBaldan.Infrastructure;
 using SgdBaldan.Services;
 using SgdBaldan.ViewModels;
 
 namespace SgdBaldan.Controllers;
 
+/// <summary>Área do Programador: solicitações de acesso, fila de laudos para decidir e a decisão em si.</summary>
 [Authorize(Roles = Papeis.Programador)]
 public class AprovacoesController : Controller
 {
     private readonly IUsuarioService _usuarios;
-    private readonly SgdDbContext _db;
+    private readonly IAprovacaoService _aprovacoes;
 
-    public AprovacoesController(IUsuarioService usuarios, SgdDbContext db)
-    { _usuarios = usuarios; _db = db; }
+    public AprovacoesController(IUsuarioService usuarios, IAprovacaoService aprovacoes)
+    { _usuarios = usuarios; _aprovacoes = aprovacoes; }
 
     [HttpGet("aprovacoes")]
     public async Task<IActionResult> Index()
@@ -25,11 +23,36 @@ public class AprovacoesController : Controller
         {
             Solicitacoes = await _usuarios.ListarPendentesAsync(),
             Usuarios = await _usuarios.ListarAsync(),
-            LaudosPendentes = await _db.Laudos.AsNoTracking()
-                .Include(l => l.Dispositivo).Include(l => l.ResponsavelProjeto).Include(l => l.Conferente)
-                .Where(l => l.Status == StatusLaudo.AguardandoAprovacao)
-                .OrderBy(l => l.DataEnvio).ToListAsync()
+            LaudosPendentes = await _aprovacoes.ListarPendentesAsync()
         };
         return View(modelo);
+    }
+
+    [HttpPost("aprovacoes/{id:int}/aprovar"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Aprovar(int id) =>
+        Concluir(await _aprovacoes.AprovarAsync(id), id, sucessoVaiParaFila: true);
+
+    [HttpPost("aprovacoes/{id:int}/reprovar"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reprovar(int id, string? motivo) =>
+        Concluir(await _aprovacoes.ReprovarAsync(id, motivo), id, sucessoVaiParaFila: true);
+
+    [HttpPost("aprovacoes/{id:int}/custos"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> RegistrarCustos(int id, decimal? custoMaterial, decimal? custoMaoObra) =>
+        Concluir(await _aprovacoes.RegistrarCustosAsync(id, custoMaterial, custoMaoObra, ModelState.IsValid), id, sucessoVaiParaFila: false);
+
+    /// <summary>Traduz o resultado: 404/403, mensagem de erro (de volta ao laudo) ou mensagem de sucesso.</summary>
+    private IActionResult Concluir(Resultado resultado, int idLaudo, bool sucessoVaiParaFila)
+    {
+        switch (resultado.Motivo)
+        {
+            case MotivoFalha.NaoEncontrado: return NotFound();
+            case MotivoFalha.Proibido: return Forbid();
+        }
+
+        var laudo = Redirect("~/laudos/" + idLaudo);
+        if (!resultado.Sucesso) { TempData["Erro"] = resultado.Erro; return laudo; }
+
+        TempData["Sucesso"] = resultado.Mensagem;
+        return sucessoVaiParaFila ? Redirect("~/aprovacoes") : laudo;
     }
 }

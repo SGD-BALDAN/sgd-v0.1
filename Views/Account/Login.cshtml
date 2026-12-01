@@ -1,7 +1,11 @@
 @model LoginViewModel
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
 @{
     Layout = "_LayoutPublico";
     ViewData["Title"] = "Entrar";
+    // Link do formulário externo (appsettings: Links:Formulario). Vazio = o botão não aparece.
+    var formularioUrl = Config["Links:Formulario"];
+    if (!Uri.TryCreate(formularioUrl, UriKind.Absolute, out var uriForm) || (uriForm.Scheme != Uri.UriSchemeHttps && uriForm.Scheme != Uri.UriSchemeHttp)) formularioUrl = null;
     var erro = ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).FirstOrDefault();
 }
 
@@ -13,8 +17,7 @@
 
     <!-- ===== Painel visual (esquerda) ===== -->
     <section class="hero" aria-hidden="true">
-      <div class="hero__machine"><img src="~/img/LogoSite.png" alt=""></div>
-      <span class="hero__shape hero__shape--solid"></span>
+      <div class="hero__machine"><img src="~/img/LogoSite.png" alt="SGD"></div>
 
       <div class="hero__text">
         <p class="hero__slogan">Mais controle.<br>Menos paradas.</p>
@@ -26,6 +29,7 @@
     <!-- ===== Painel de acesso (direita) ===== -->
     <section class="access">
       <div class="card">
+        @await Html.PartialAsync("_ThemeToggle")
 
         <header class="brand">
           <img src="~/img/LogoBaldan.png" alt="" class="brand__icon">
@@ -44,7 +48,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg>
               <span class="sr-only">RE</span>
             </label>
-            <input id="usuario" name="Re" type="text" value="@Model.Re" maxlength="30" placeholder="RE" autocomplete="username" required>
+            <input id="usuario" name="Re" type="text" inputmode="numeric" pattern="[0-9]{5}" value="@Model.Re" maxlength="5" placeholder="RE" autocomplete="username" required>
           </div>
 
           <div class="field">
@@ -79,6 +83,10 @@
 
         <p class="signup-link">Ainda não tem acesso? <a class="link" href="~/cadastro">Solicitar acesso</a></p>
         <button type="button" class="about-trigger" id="openAbout"><span aria-hidden="true">ⓘ</span> Sobre o projeto</button>
+        @if (!string.IsNullOrWhiteSpace(formularioUrl))
+        {
+            <a class="about-trigger about-trigger--link" href="@formularioUrl" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18M5 4h12l-2.5 4L17 12H5z"/></svg> Reportar bug ou ocorrência</a>
+        }
 
         <footer class="note">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>

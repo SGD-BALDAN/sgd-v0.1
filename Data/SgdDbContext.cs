@@ -11,6 +11,8 @@ public class SgdDbContext : DbContext
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<Produto> Produtos => Set<Produto>();
     public DbSet<Categoria> Categorias => Set<Categoria>();
+    public DbSet<DescricaoMedidaOpcao> DescricoesMedida => Set<DescricaoMedidaOpcao>();
+    public DbSet<MetodoInstrumentoOpcao> MetodosInstrumento => Set<MetodoInstrumentoOpcao>();
     public DbSet<Dispositivo> Dispositivos => Set<Dispositivo>();
     public DbSet<Laudo> Laudos => Set<Laudo>();
     public DbSet<LaudoCorretiva> LaudosCorretiva => Set<LaudoCorretiva>();

@@ -4,6 +4,7 @@
     var iniciais = string.Concat(nome.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
 }
 <span class="sgd"><img src="~/img/LogoBaldan.png" alt="Logo" /> SGD</span><span class="desc">Sistema de Gestão de Dispositivos</span><span class="sp"></span>
+@await Html.PartialAsync("_ThemeToggle")
 <button class="bell" type="button" aria-label="Notificações">@Html.Icon("bell")</button>
 <div class="user">
   <span class="av">@iniciais</span><div class="user__info">@nome</div>

@@ -1,8 +1,9 @@
 @model AprovacoesViewModel
 @{
-    ViewData["Title"] = "Gestão";
-    ViewData["Tema"] = "t-red";
+    ViewData["Title"] = "Aprovações";
+    ViewData["Tema"] = "t-brand";
     ViewData["Nav"] = "aprovacoes";
+    var ativos = Model.Usuarios.Count(u => u.Status == StatusUsuario.Ativo);
 }
 
 @section Styles {
@@ -11,28 +12,55 @@
 }
 
 <main>
-  <div class="head"><span class="badge-ic" data-ic="file"></span><div><h1>Gestão</h1><p class="sub">Área do Programador: aprovação de acessos e, nos próximos marcos, laudos, produtos e categorias.</p></div></div>
+  <div class="head"><span class="badge-ic" data-ic="file"></span><div><h1>Aprovações</h1><p class="sub">Área do Programador: decida os laudos enviados e controle quem tem acesso ao sistema.</p></div></div>
 
   @await Html.PartialAsync("_Alertas")
-  @await Html.PartialAsync("_SolicitacoesAcesso", Model)
 
-  <section class="mt-4">
-    <h2>Laudos aguardando aprovação</h2>
-    @if (!Model.LaudosPendentes.Any())
-    {
-      <p>Não há laudos aguardando aprovação.</p>
-    }
-    else
-    {
-      <div class="table-responsive"><table class="table table-striped align-middle">
-        <thead><tr><th>OS</th><th>Dispositivo</th><th>Tipo</th><th>Modo</th><th>Responsável</th><th>Conferente</th><th>Enviado em</th><th></th></tr></thead>
-        <tbody>@foreach (var laudo in Model.LaudosPendentes)
-        {
-          <tr><td>@laudo.OrdemServico</td><td>@laudo.Dispositivo.Codigo</td><td>@laudo.Tipo</td><td>@laudo.Modo</td>
-          <td>@laudo.ResponsavelProjeto?.Nome</td><td>@laudo.Conferente?.Nome</td><td>@laudo.DataEnvio?.ToString("dd/MM/yyyy HH:mm")</td>
-          <td><a class="btn btn-sm btn-primary" href="/laudos/@laudo.IdLaudo">Analisar</a></td></tr>
-        }</tbody>
-      </table></div>
-    }
+  <section class="stats" aria-label="Resumo">
+    <div class="stat"><span data-ic="file"></span><div><small>Laudos aguardando aprovação</small><b>@Model.LaudosPendentes.Count</b></div></div>
+    <div class="stat"><span data-ic="userplus"></span><div><small>Solicitações de acesso</small><b>@Model.Solicitacoes.Count</b></div></div>
+    <div class="stat"><span data-ic="users"></span><div><small>Usuários ativos</small><b>@ativos</b></div></div>
   </section>
+
+  <nav class="apr-nav" aria-label="Seções da página">
+    <a href="#laudos"><span data-ic="file"></span>Laudos @if (Model.LaudosPendentes.Count > 0) { <b class="apr-nav__n">@Model.LaudosPendentes.Count</b> }</a>
+    <a href="#solicitacoes"><span data-ic="userplus"></span>Solicitações de acesso @if (Model.Solicitacoes.Count > 0) { <b class="apr-nav__n">@Model.Solicitacoes.Count</b> }</a>
+    <a href="#usuarios"><span data-ic="users"></span>Usuários</a>
+  </nav>
+
+  <section class="card apr-sec" id="laudos" aria-labelledby="t-laudos">
+    <header class="apr-sec__head">
+      <span class="apr-sec__ic" data-ic="file"></span>
+      <div class="apr-sec__tit">
+        <h2 id="t-laudos">Laudos aguardando aprovação <span class="pill pill--count">@Model.LaudosPendentes.Count</span></h2>
+        <p class="sub">Laudos enviados pelos responsáveis que dependem da sua decisão.</p>
+      </div>
+    </header>
+    <div class="tw">
+      <table>
+        <thead><tr><th>OS</th><th>Dispositivo</th><th>Tipo</th><th>Modo</th><th>Responsável</th><th>Conferente</th><th>Enviado em</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var laudo in Model.LaudosPendentes)
+        {
+          <tr>
+            <td>@laudo.OrdemServico</td>
+            <td>@laudo.Dispositivo.Codigo</td>
+            <td>@laudo.Tipo.Titulo()</td>
+            <td>@laudo.Modo</td>
+            <td>@(laudo.ResponsavelProjeto?.Nome ?? "—")</td>
+            <td>@(laudo.Conferente?.Nome ?? "—")</td>
+            <td>@laudo.DataEnvio?.ToString("dd/MM/yyyy HH:mm")</td>
+            <td><a class="btn sm" href="@Url.Content("~/laudos/" + laudo.IdLaudo)">Analisar</a></td>
+          </tr>
+        }
+        @if (!Model.LaudosPendentes.Any())
+        {
+          <tr><td colspan="8" class="empty">Não há laudos aguardando aprovação.</td></tr>
+        }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  @await Html.PartialAsync("_SolicitacoesAcesso", Model)
 </main>

@@ -1,0 +1,95 @@
+﻿@using SgdBaldan.Services
+@model LinhaMedidaModel
+@{
+    var m = Model.Item;
+    var i = Model.Indice;
+    var e = Model.EditaEstrutura;
+    var resultado = m.Resultado == ResultadoMedida.Aguardando ? "—" : m.Resultado.Rotulo();
+    // Opções ativas do Catálogo; se o laudo antigo usa uma opção já desativada, ela continua aparecendo nele.
+    var descricoes = Model.Descricoes.ToList();
+    if (!string.IsNullOrWhiteSpace(m.Descricao) && !descricoes.Contains(m.Descricao, StringComparer.OrdinalIgnoreCase)) descricoes.Insert(0, m.Descricao);
+    var metodos = Model.Metodos.ToList();
+    if (!string.IsNullOrWhiteSpace(m.Metodo) && !metodos.Contains(m.Metodo, StringComparer.OrdinalIgnoreCase)) metodos.Insert(0, m.Metodo);
+    var classe = m.Resultado == ResultadoMedida.Aprovado ? "aprovado" : m.Resultado == ResultadoMedida.Reprovado ? "reprovado" : "pendente";
+}
+<tr>
+  <td><input type="hidden" name="Medidas[@i].IdMedida" data-f="IdMedida" value="@m.IdMedida"><input type="number" name="Medidas[@i].Numero" data-f="Numero" value="@(m.Numero == 0 ? "" : m.Numero.ToString())" min="1" aria-label="Número da medida" readonly="@(!e)"></td>
+  <td><select name="Medidas[@i].Descricao" data-f="Descricao" aria-label="Descrição" disabled="@(!e)">@foreach (var v in descricoes) { <option value="@v" selected="@(string.Equals(m.Descricao, v, StringComparison.OrdinalIgnoreCase))">@v</option> }</select></td>
+  <td><input class="medida-especificacao" name="Medidas[@i].Especificacao" data-f="Especificacao" value="@m.Especificacao" placeholder="50 ± 0,5 ou 50 +0,5 / 50 -0,5" maxlength="30" aria-label="Especificação" readonly="@(!e)"></td>
+  <td><input class="medida-min" value="@LaudoFluxo.Formatar(m.LimiteMin)" readonly aria-label="Mínimo"></td>
+  <td><input class="medida-max" value="@LaudoFluxo.Formatar(m.LimiteMax)" readonly aria-label="Máximo"></td>
+  <td><select name="Medidas[@i].Metodo" data-f="Metodo" aria-label="Método / instrumento" disabled="@(!e)">@foreach (var v in metodos) { <option value="@v" selected="@(string.Equals(m.Metodo, v, StringComparison.OrdinalIgnoreCase))">@v</option> }</select></td>
+
+    @* Replicação para Liberação *@
+    @if (Model.Tipo != TipoLaudo.Liberacao)
+    {
+        <td class="text-center">
+            @if (e)
+            {
+                <input type="checkbox"
+                       name="Medidas[@i].ReplicarParaLiberacao"
+                       data-f="ReplicarParaLiberacao"
+                       value="true"
+                       checked="@m.ReplicarParaLiberacao" />
+
+                <input type="hidden"
+                       name="Medidas[@i].ReplicarParaLiberacao"
+                       value="false" />
+            }
+            else if (m.ReplicarParaLiberacao)
+            {
+                <span>✓</span>
+            }
+        </td>
+    }
+
+    @* Replicação para Preventiva *@
+    @if (Model.Tipo != TipoLaudo.Preventiva)
+    {
+        <td class="text-center">
+            @if (e)
+            {
+                <input type="checkbox"
+                       name="Medidas[@i].ReplicarParaPreventiva"
+                       data-f="ReplicarParaPreventiva"
+                       value="true"
+                       checked="@m.ReplicarParaPreventiva" />
+
+                <input type="hidden"
+                       name="Medidas[@i].ReplicarParaPreventiva"
+                       value="false" />
+            }
+            else if (m.ReplicarParaPreventiva)
+            {
+                <span>✓</span>
+            }
+        </td>
+    }
+
+    @* Replicação para Corretiva *@
+    @if (Model.Tipo != TipoLaudo.Corretiva)
+    {
+        <td class="text-center">
+            @if (e)
+            {
+                <input type="checkbox"
+                       name="Medidas[@i].ReplicarParaCorretiva"
+                       data-f="ReplicarParaCorretiva"
+                       value="true"
+                       checked="@m.ReplicarParaCorretiva" />
+
+                <input type="hidden"
+                       name="Medidas[@i].ReplicarParaCorretiva"
+                       value="false" />
+            }
+            else if (m.ReplicarParaCorretiva)
+            {
+                <span>✓</span>
+            }
+        </td>
+    }
+
+  <td><input type="text" inputmode="decimal" name="Medidas[@i].Medicao" data-f="Medicao" class="medida-valor" value="@m.Medicao" aria-label="Medição" readonly="@(!Model.EditaMedicao)"></td>
+  <td><output class="medida-resultado resultado-medida @classe">@resultado</output></td>
+  <td>@if (e) { <button type="button" class="btn-icon remover-linha" aria-label="Remover medida">×</button> }</td>
+</tr>

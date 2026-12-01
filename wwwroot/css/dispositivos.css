@@ -3,29 +3,30 @@
 .dot--pend { background: var(--amber); }
 .dot--late { background: var(--red); }
 .dot--andamento {
-    background: #3b82f6;
+    background: var(--forca-agro);
 }
   
 .dot--pendente {
-    background: #eab308;
+    background: var(--alta-producao);
 }
   
 .dot--reprovado {
-    background: #ef4444;
+    background: var(--vermelho-baldan);
 }
   
 .dot--aprovado {
-    background: #22c55e;
+    background: var(--green);
 }
 .dot--sem { background: var(--muted); }
 /* Cores dos tipos vêm de services/tipos.js (inline, via Tipos.pill) */
-.head select { width: auto; min-width: 170px; height: 44px; }
 .empty { text-align: center; color: var(--muted); padding: 2rem 1rem; }
 .lbs { display: flex; gap: .3rem; }
-.lb { font-size: .68rem; font-weight: 700; padding: .2rem .45rem; border-radius: 5px; background: var(--lb); color: #fff; border: 1px solid transparent; cursor: pointer; }
+.lb { font-size: .68rem; font-weight: 700; padding: .2rem .45rem; border-radius: 5px; background: var(--lb); color: var(--on-lb, #fff); border: 1px solid transparent; cursor: pointer; }
 .lb:hover { filter: brightness(1.15); }
-.lb--on { border-color: #fff; box-shadow: 0 0 0 2px color-mix(in srgb, var(--lb) 45%, transparent); }
-.lb--lib { --lb: var(--blue); }
-.lb--cor { --lb: var(--red); }
-.lb--pre { --lb: #108a45; }
+.lb--on { border-color: var(--text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--lb) 45%, transparent); }
+.lb--lib { --lb: var(--c-liberacao); --on-lb: var(--on-bright); }
+.lb--cor { --lb: var(--c-corretiva); }
+.lb--pre { --lb: var(--c-preventiva); }
 .lb--off { background: var(--panel-2); color: var(--muted); }
+.dica { color: var(--muted); font-size: .85rem; margin-bottom: -.4rem; }
+.dica b { color: var(--text-soft); }

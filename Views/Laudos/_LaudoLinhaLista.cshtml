@@ -2,7 +2,8 @@
 @using SgdBaldan.Services
 @{
     var operador = ViewData["EhOperador"] as bool? ?? false;
-    var naFila = operador && LaudoFluxo.NaFilaDoOperador(Model);
+    var reservado = LaudoFluxo.ReservaAtiva(Model);   // autor editando o laudo agora
+    var naFila = operador && LaudoFluxo.NaFilaDoOperador(Model) && !reservado;
     var categoria = Model.Dispositivo.Categoria;
     var criador = User.IsInRole(Papeis.Projetista) || User.IsInRole(Papeis.Operacional);
     var rotuloAcao = "Abrir";
@@ -10,6 +11,7 @@
     else if (criador && Model.Status == StatusLaudo.Reprovado) rotuloAcao = "Refazer";
     else if (operador && Model.Status == StatusLaudo.AguardandoOperador) rotuloAcao = "Preencher";
     else if (User.IsInRole(Papeis.Programador) && Model.Status == StatusLaudo.AguardandoAprovacao) rotuloAcao = "Analisar";
+    if (reservado && (rotuloAcao == "Preencher" || rotuloAcao == "Analisar")) rotuloAcao = "Abrir";
     var busca = (Model.Dispositivo.Codigo + " " + Model.Dispositivo.Produto.Nome + " " + categoria.Nome + " " + Model.OrdemServico).ToLowerInvariant();
 }
 <tr data-busca="@busca" data-status="@Model.Status" data-categoria="@categoria.Nome.ToLowerInvariant()" data-data="@Model.DataAtualizacao.ToString("yyyy-MM-dd")">
@@ -17,7 +19,7 @@
   <td>@Model.Dispositivo.Produto.Nome</td>
   <td><span class="pill" style="--pill:@categoria.Cor;color:@CoresHelper.TextoSobre(categoria.Cor)">@categoria.Nome</span></td>
   <td>@Model.DataAtualizacao.ToString("dd/MM/yyyy HH:mm")</td>
-  <td><span class="pill @Model.Status.ClassePill()">@Model.Status.Rotulo()</span></td>
+  <td><span class="pill @Model.Status.ClassePill()">@Model.Status.Rotulo()</span>@if (reservado) { <div class="sub nota">Em edição por @LaudoFluxo.NomeDoEditor(Model)</div> }</td>
   <td>
     <div class="row-actions">
       @if (naFila)

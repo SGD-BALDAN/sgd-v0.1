@@ -79,13 +79,21 @@ internal static class LaudoFormularioMapper
         vm.NomeResponsavel = l.ResponsavelProjeto?.Nome ?? l.Conferente?.Nome ?? "";
         vm.NomeConferente = l.Conferente?.Nome ?? "";
 
-        vm.PodeEditarEstrutura = LaudoFluxo.PodeEditarEstrutura(l, perfil, idUsuario);
-        vm.PodePreencher = LaudoFluxo.PodePreencher(l, perfil, idUsuario);
-        vm.PodeAssumir = LaudoFluxo.PodeAssumir(l, perfil);
-        vm.PodeDecidir = LaudoFluxo.PodeDecidir(l, perfil);
-        vm.PodeRegistrarCustos = LaudoFluxo.PodeRegistrarCustos(l, perfil);
-        vm.PodeReabrir = LaudoFluxo.PodeReabrir(l, perfil, idUsuario);
-        vm.PodeExcluir = LaudoFluxo.PodeExcluir(l, perfil, idUsuario);
+        // Reserva de edição de outra pessoa: o laudo fica só para consulta até ela salvar, cancelar ou a reserva expirar.
+        var livre = !LaudoFluxo.ReservaDeOutro(l, idUsuario);
+        vm.Versao = l.Versao;
+        vm.EdicaoBloqueadaPor = livre ? null : LaudoFluxo.NomeDoEditor(l);
+        vm.ReservaExpiraEm = LaudoFluxo.ReservaMinha(l, idUsuario) ? l.EdicaoExpiraEm : null;
+        vm.EmRevisao = LaudoFluxo.EmRevisao(l, perfil, idUsuario);
+        vm.PodeIniciarRevisao = LaudoFluxo.PodeIniciarRevisao(l, perfil, idUsuario);
+
+        vm.PodeEditarEstrutura = livre && LaudoFluxo.PodeEditarEstrutura(l, perfil, idUsuario);
+        vm.PodePreencher = livre && LaudoFluxo.PodePreencher(l, perfil, idUsuario);
+        vm.PodeAssumir = livre && LaudoFluxo.PodeAssumir(l, perfil);
+        vm.PodeDecidir = livre && LaudoFluxo.PodeDecidir(l, perfil);
+        vm.PodeRegistrarCustos = livre && LaudoFluxo.PodeRegistrarCustos(l, perfil);
+        vm.PodeReabrir = livre && LaudoFluxo.PodeReabrir(l, perfil, idUsuario);
+        vm.PodeExcluir = LaudoFluxo.PodeExcluir(l, perfil, idUsuario);   // já considera a reserva
         vm.PodeReaproveitar = LaudoFluxo.PodeReaproveitar(l, perfil);
 
         vm.MotivoReprovacao = l.Status == StatusLaudo.Reprovado
@@ -247,6 +255,24 @@ internal static class LaudoFormularioMapper
             Limite(acao.Como, 1000, $"Ação {n} (como)", erros);
             corretiva.Acoes.Add(new AcaoCorretiva { Numero = n, Oque = acao.Oque.Trim(), Como = Limpar(acao.Como) });
         }
+    }
+
+    /// <summary>Devolve ao formulário o que a pessoa digitou na ocorrência da corretiva (usado quando a validação falha).</summary>
+    public static void CopiarCamposCorretiva(LaudoFormViewModel origem, LaudoFormViewModel destino)
+    {
+        destino.DescricaoFalha = origem.DescricaoFalha;
+        destino.ComponenteAfetado = origem.ComponenteAfetado;
+        destino.TipoFalha = origem.TipoFalha;
+        destino.CausasSugeridas = origem.CausasSugeridas;
+        destino.OutrasInformacoes = origem.OutrasInformacoes;
+        destino.CausaRaiz = origem.CausaRaiz;
+        destino.CausasMetodo = origem.CausasMetodo;
+        destino.CausasMaquina = origem.CausasMaquina;
+        destino.CausasMaterial = origem.CausasMaterial;
+        destino.CausasMedicao = origem.CausasMedicao;
+        destino.CausasMeioAmbiente = origem.CausasMeioAmbiente;
+        destino.CausasMaoDeObra = origem.CausasMaoDeObra;
+        destino.Acoes = origem.Acoes;
     }
 
     // ------------------------------------------------------------------ auxiliares

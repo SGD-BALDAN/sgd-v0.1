@@ -41,6 +41,11 @@ public class LaudoFormViewModel
     [DataType(DataType.Date)] public DateTime DataInicio { get; set; } = DateTime.Today;
     /// <summary>"salvar" ou "enviar" (botão clicado).</summary>
     public string? Acao { get; set; }
+    /// <summary>
+    /// Versão do laudo quando o formulário foi aberto (campo oculto). Se o laudo mudou desde então, a gravação é recusada
+    /// em vez de sobrescrever o trabalho de outra pessoa.
+    /// </summary>
+    public int Versao { get; set; }
 
     public List<MedidaForm> Medidas { get; set; } = new();
     public List<ChecklistForm> Checklist { get; set; } = new();
@@ -78,6 +83,13 @@ public class LaudoFormViewModel
     [BindNever, ValidateNever] public bool PodeReaproveitar { get; set; }
     [BindNever, ValidateNever] public bool PodeAssumir { get; set; }
     [BindNever, ValidateNever] public bool PodeRegistrarCustos { get; set; }
+    /// <summary>O autor está com a reserva de edição: altera um laudo que já foi enviado e os demais ficam impedidos de mexer.</summary>
+    [BindNever, ValidateNever] public bool EmRevisao { get; set; }
+    /// <summary>O autor pode pedir a reserva para editar o laudo depois do envio (botão "Editar laudo").</summary>
+    [BindNever, ValidateNever] public bool PodeIniciarRevisao { get; set; }
+    /// <summary>Nome de quem está editando o laudo agora (reserva de outra pessoa). Nulo = ninguém impede você.</summary>
+    [BindNever, ValidateNever] public string? EdicaoBloqueadaPor { get; set; }
+    [BindNever, ValidateNever] public DateTime? ReservaExpiraEm { get; set; }
     [BindNever, ValidateNever] public string NomeResponsavel { get; set; } = "";
     [BindNever, ValidateNever] public string NomeConferente { get; set; } = "";
     [BindNever, ValidateNever] public string NomeProduto { get; set; } = "";
@@ -98,7 +110,8 @@ public class LaudoFormViewModel
     /// <summary>Em edição, o dispositivo (número, produto, categoria) não muda.</summary>
     public bool DispositivoTravado => !Novo;
     public bool PodeSalvar => PodeEditarEstrutura || PodePreencher;
-    public bool PodeEnviar => PodeSalvar && Status != StatusLaudo.Reprovado;
+    /// <summary>"Concluir e enviar" não existe na revisão: o laudo já foi enviado; ali só se salva ou se cancela.</summary>
+    public bool PodeEnviar => PodeSalvar && Status != StatusLaudo.Reprovado && !EmRevisao;
 }
 
 public class MedidaForm

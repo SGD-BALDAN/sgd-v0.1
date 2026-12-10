@@ -435,6 +435,37 @@
 
     if (leitura) $$('.remover-linha, .adicionar-causa, .remover-causa', form).forEach(b => b.remove());
     reindexar();
+
+    // ---- Reserva de edição (autor alterando um laudo já enviado): mantém a reserva enquanto ele usa a tela
+    // e libera ao sair. Sem atividade por 10 minutos a renovação para e a reserva vence sozinha no servidor.
+    const reserva = $('#reserva-edicao');
+    if (reserva) {
+      const token = $('input[name=__RequestVerificationToken]', form)?.value ?? '';
+      const aviso = $('#reservaAviso');
+      const INTERVALO = 60 * 1000, LIMITE_INATIVIDADE = 10 * 60 * 1000;
+      let ultimaAtividade = Date.now();
+      let saindoPeloFormulario = false;   // salvar, cancelar ou excluir: o servidor já cuida da reserva
+      const corpo = extra => new URLSearchParams({ __RequestVerificationToken: token, ...extra });
+      ['input', 'keydown', 'click', 'change', 'touchstart'].forEach(ev =>
+        form.addEventListener(ev, () => { ultimaAtividade = Date.now(); }, { passive: true }));
+
+      const renovar = async () => {
+        if (saindoPeloFormulario || Date.now() - ultimaAtividade > LIMITE_INATIVIDADE) return;
+        try {
+          const r = await fetch(reserva.dataset.renovar, { method: 'POST', credentials: 'same-origin', body: corpo({ versao: reserva.dataset.versao }) });
+          if (r.ok) { if (aviso) aviso.hidden = true; return; }
+          const j = await r.json().catch(() => ({}));
+          if (aviso) { aviso.textContent = j.mensagem || 'Não foi possível manter a reserva de edição.'; aviso.hidden = false; }
+        } catch { /* sem rede: tenta de novo no próximo ciclo */ }
+      };
+      setInterval(renovar, INTERVALO);
+
+      form.addEventListener('submit', () => { saindoPeloFormulario = true; });
+      window.addEventListener('pageshow', () => { saindoPeloFormulario = false; });
+      window.addEventListener('pagehide', () => {
+        if (!saindoPeloFormulario) navigator.sendBeacon(reserva.dataset.liberar, corpo({}));
+      });
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();

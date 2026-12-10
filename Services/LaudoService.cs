@@ -33,7 +33,21 @@ public interface ILaudoService
     Task<Resultado<LaudoRef>> EnviarAsync(int idLaudo);
     Task<Resultado<LaudoRef>> AssumirAsync(int idLaudo);
     Task<Resultado<LaudoRef>> ReabrirAsync(int idLaudo);
+
+    /// <summary>
+    /// Exclui o laudo. O Programador exclui qualquer um; o criador (projetista, ou operador do modo Legado) exclui o seu
+    /// mesmo depois de enviado, até a aprovação. Não exclui enquanto outra pessoa estiver editando.
+    /// </summary>
     Task<Resultado<LaudoRef>> ExcluirAsync(int idLaudo);
+
+    /// <summary>Autor pede a reserva para editar um laudo que já seguiu adiante: enquanto durar, mais ninguém grava nele.</summary>
+    Task<Resultado<LaudoRef>> IniciarEdicaoAsync(int idLaudo);
+
+    /// <summary>Autor desiste ou termina a edição: libera a reserva (só a dele) sem gravar nada.</summary>
+    Task<Resultado<LaudoRef>> EncerrarEdicaoAsync(int idLaudo);
+
+    /// <summary>Mantém a reserva enquanto o autor está com a tela aberta. Só renova se o laudo continua na versão que ele abriu.</summary>
+    Task<Resultado> RenovarEdicaoAsync(int idLaudo, int versao);
 
     /// <summary>Cria um novo laudo com a estrutura (sem medições) de outro. O valor devolvido é o NOVO laudo.</summary>
     Task<Resultado<LaudoRef>> ReaproveitarAsync(int idLaudo);
@@ -60,6 +74,9 @@ public class LaudoService : ILaudoService
     private PerfilUsuario Perfil => _usuario.Perfil;
     private int IdUsuario => _usuario.IdUsuario;
 
+    private const string MensagemLaudoAlterado =
+        "Este laudo foi alterado por outra pessoa depois que você abriu a tela. Abra o laudo de novo para ver a versão atual e refaça a alteração.";
+
     // ------------------------------------------------------------------ listagem
 
     public async Task<LaudosListaViewModel> ListarAsync(TipoLaudo tipo, CancellationToken cancellationToken = default)
@@ -71,6 +88,7 @@ public class LaudoService : ILaudoService
             _db.Laudos.AsNoTracking()
                 .Include(x => x.Dispositivo).ThenInclude(x => x.Produto)
                 .Include(x => x.Dispositivo).ThenInclude(x => x.Categoria)
+                .Include(x => x.EditorAtual)
                 .Where(x => x.Tipo == tipo),
             perfil, id);
 
@@ -98,10 +116,8 @@ public class LaudoService : ILaudoService
         // Operacional: os que assumiu/criou (legado) e a fila de projetos esperando um operador.
         PerfilUsuario.Operacional => consulta.Where(x => x.IdConferente == id || x.IdResponsavelProjeto == id
             || (x.Modo == ModoLaudo.Projeto && x.Status == StatusLaudo.AguardandoOperador && x.IdConferente == null)),
-        // Programador: só recebe o laudo depois que o operador envia (fila de aprovação e decididos).
-        PerfilUsuario.Programador => consulta.Where(x => x.Status == StatusLaudo.AguardandoAprovacao
-            || x.Status == StatusLaudo.Aprovado || x.Status == StatusLaudo.Reprovado),
-        // Gerente: lê todos.
+        // Programador e Gerente: todos os laudos. O Programador decide os enviados e pode excluir qualquer um
+        // (inclusive rascunhos e os que aguardam operador); o Gerente só consulta.
         _ => consulta
     };
 
@@ -422,9 +438,29 @@ public class LaudoService : ILaudoService
 
         var perfil = Perfil;
         var idUsuario = IdUsuario;
+
+        // Outra pessoa (o autor) está editando o laudo: ninguém mais grava até ela terminar.
+        var avisoReserva = LaudoFluxo.AvisoReserva(laudo, idUsuario);
+        if (avisoReserva != null) return FalhaDeConflito(avisoReserva);
+
+        // Autor gravando um laudo que já seguiu adiante com a reserva vencida (ex.: a tela ficou parada): retoma a reserva,
+        // desde que ninguém tenha mexido no laudo depois que ele abriu o formulário.
+        if (LaudoFluxo.PodeRevisar(laudo, perfil, idUsuario) && !LaudoFluxo.ReservaMinha(laudo, idUsuario))
+        {
+            if (vm.Versao != laudo.Versao) return FalhaDeConflito(MensagemLaudoAlterado);
+            var expira = await TentarReservarAsync(idLaudo, idUsuario, laudo.Versao);
+            if (expira == null) return FalhaDeConflito(MensagemLaudoAlterado);
+            laudo.IdEditorAtual = idUsuario;
+            laudo.EdicaoExpiraEm = expira;
+        }
+
         var estrutura = LaudoFluxo.PodeEditarEstrutura(laudo, perfil, idUsuario);
         var preencher = LaudoFluxo.PodePreencher(laudo, perfil, idUsuario);
         if (!estrutura && !preencher) return FalhaDeAcesso(MotivoFalha.Proibido);   // consulta (Gerente, Programador...) não grava
+
+        // Formulário aberto antes de outra gravação: não sobrescreve o trabalho de quem gravou primeiro.
+        if (vm.Versao != laudo.Versao) return FalhaDeConflito(MensagemLaudoAlterado);
+        var revisao = LaudoFluxo.EmRevisao(laudo, perfil, idUsuario);   // autor alterando um laudo que já foi enviado
 
         var erros = new List<ErroCampo>();
         if (estrutura)
@@ -437,7 +473,19 @@ public class LaudoService : ILaudoService
             // O Projetista não pode sobrescrever campos operacionais da Corretiva.
             if (laudo.Tipo == TipoLaudo.Corretiva && preencher) LaudoFormularioMapper.AplicarCorretiva(laudo, vm, erros);
         }
-        else LaudoFormularioMapper.AplicarPreenchimento(laudo, vm, erros);
+        else
+        {
+            LaudoFormularioMapper.AplicarPreenchimento(laudo, vm, erros);
+            // Corretiva no modo PROJETO: ocorrência, Ishikawa e plano de ação são do operador que preenche.
+            if (laudo.Tipo == TipoLaudo.Corretiva) LaudoFormularioMapper.AplicarCorretiva(laudo, vm, erros);
+        }
+
+        // Laudo já enviado continua precisando de conteúdo mínimo (ex.: o autor não pode apagar todas as medidas).
+        if (revisao && erros.Count == 0)
+        {
+            var erroRevisao = LaudoFluxo.ValidarAposRevisao(laudo);
+            if (erroRevisao != null) erros.Add(ErroCampo.Geral(erroRevisao));
+        }
 
         if (!entradaValida || erros.Count > 0)
         {
@@ -459,14 +507,51 @@ public class LaudoService : ILaudoService
                     m.Medicao = vm.Medidas.FirstOrDefault(x => x.IdMedida == m.IdMedida)?.Medicao ?? m.Medicao;
                 foreach (var c in exibir.Checklist)
                     c.Resultado = vm.Checklist.FirstOrDefault(x => x.IdChecklist == c.IdChecklist)?.Resultado ?? c.Resultado;
+                if (original!.Tipo == TipoLaudo.Corretiva) LaudoFormularioMapper.CopiarCamposCorretiva(vm, exibir);
                 exibir.DesenhoAtual = await ObterDesenhoDoDispositivoAsync(original!.IdDispositivo) ?? exibir.DesenhoAtual;
             }
             return Invalido(erros, exibir);
         }
 
+        // Revisão do autor: salvar encerra a edição. Libera a reserva, registra no histórico e, se o laudo estava com o
+        // Programador e sobraram itens sem preencher (ex.: o projetista incluiu uma medida), devolve para quem preenche.
+        var voltouParaPreenchimento = false;
+        if (revisao)
+        {
+            if (laudo.Status == StatusLaudo.AguardandoAprovacao && LaudoFluxo.TemItensSemPreenchimento(laudo))
+            {
+                laudo.Status = LaudoFluxo.StatusAoDevolverParaPreenchimento(laudo);
+                voltouParaPreenchimento = true;
+            }
+            laudo.IdEditorAtual = null;
+            laudo.EdicaoExpiraEm = null;
+            _db.LaudoHistorico.Add(laudo.NovoHistorico(idUsuario, voltouParaPreenchimento
+                ? "Laudo alterado pelo autor depois do envio; há itens sem preenchimento e ele voltou para a etapa de preenchimento."
+                : "Laudo alterado pelo autor depois do envio."));
+        }
+
         laudo.DataAtualizacao = DateTime.Now;
-        await _db.SaveChangesAsync();
+        try { await _db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Alguém gravou o laudo entre a leitura e a gravação desta requisição.
+            _db.ChangeTracker.Clear();
+            return FalhaDeConflito(MensagemLaudoAlterado);
+        }
+
         var avisos = await SalvarArquivosAsync(idLaudo, vm, estrutura, preencher, cancellationToken);
+
+        if (revisao)
+        {
+            var mensagem = voltouParaPreenchimento
+                ? "Alterações salvas. Como há itens sem preenchimento, o laudo voltou para a etapa de preenchimento."
+                : "Alterações salvas.";
+            return new ResultadoSalvarLaudo
+            {
+                Sucesso = true,
+                Valor = new SalvamentoLaudo(laudo.IdLaudo, laudo.Tipo, false, mensagem, avisos)
+            };
+        }
         return await FinalizarSalvamentoAsync(laudo, vm.Acao, avisos);
     }
 
@@ -533,6 +618,8 @@ public class LaudoService : ILaudoService
         if (!LaudoFluxo.PodeVer(laudo, Perfil, IdUsuario)) return Resultado<LaudoRef>.Proibido();
 
         var referencia = new LaudoRef(laudo.IdLaudo, laudo.Tipo);
+        var avisoReserva = LaudoFluxo.AvisoReserva(laudo, IdUsuario);
+        if (avisoReserva != null) return Resultado<LaudoRef>.Falha(avisoReserva, referencia);
         var envio = await EnviarInternoAsync(laudo);
         return envio.Sucesso ? Resultado<LaudoRef>.Ok(referencia, envio.Mensagem) : Resultado<LaudoRef>.Falha(envio.Erro!, referencia);
     }
@@ -569,7 +656,7 @@ public class LaudoService : ILaudoService
     public async Task<Resultado<LaudoRef>> AssumirAsync(int idLaudo)
     {
         if (Perfil != PerfilUsuario.Operacional) return Resultado<LaudoRef>.Proibido();
-        var laudo = await _db.Laudos.FirstOrDefaultAsync(x => x.IdLaudo == idLaudo);
+        var laudo = await _db.Laudos.Include(x => x.EditorAtual).FirstOrDefaultAsync(x => x.IdLaudo == idLaudo);
         if (laudo == null) return Resultado<LaudoRef>.NaoEncontrado();
 
         var referencia = new LaudoRef(laudo.IdLaudo, laudo.Tipo);
@@ -580,13 +667,22 @@ public class LaudoService : ILaudoService
         if (!LaudoFluxo.NaFilaDoOperador(laudo))
             return Resultado<LaudoRef>.Falha("Este laudo não está mais disponível para ser assumido.", referencia);
 
+        // O projetista está alterando o laudo: só dá para assumir quando ele terminar.
+        var avisoReserva = LaudoFluxo.AvisoReserva(laudo, idUsuario);
+        if (avisoReserva != null) return Resultado<LaudoRef>.Falha(avisoReserva, referencia);
+
         // Atualização condicional: se dois operadores clicarem ao mesmo tempo, só um consegue alterar a linha.
+        // A mesma condição recusa o laudo que acabou de ser reservado para edição, e a versão sobe como em qualquer gravação.
         var agora = DateTime.Now;
         var alteradas = await _db.Laudos
-            .Where(x => x.IdLaudo == idLaudo && x.IdConferente == null && x.Status == StatusLaudo.AguardandoOperador)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.IdConferente, (int?)idUsuario).SetProperty(x => x.DataAtualizacao, agora));
+            .Where(x => x.IdLaudo == idLaudo && x.IdConferente == null && x.Status == StatusLaudo.AguardandoOperador
+                        && (x.IdEditorAtual == null || x.EdicaoExpiraEm == null || x.EdicaoExpiraEm <= agora))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.IdConferente, (int?)idUsuario)
+                .SetProperty(x => x.DataAtualizacao, agora)
+                .SetProperty(x => x.Versao, x => x.Versao + 1));
         if (alteradas == 0)
-            return Resultado<LaudoRef>.Falha("Outro operador assumiu este laudo primeiro.", referencia);
+            return Resultado<LaudoRef>.Falha("Não foi possível assumir: outro operador assumiu este laudo primeiro ou ele acabou de entrar em edição.", referencia);
 
         await _db.RegistrarHistoricoAsync(laudo, idUsuario, "Laudo assumido pelo operador.");
         return Resultado<LaudoRef>.Ok(referencia);
@@ -599,6 +695,8 @@ public class LaudoService : ILaudoService
         var laudo = await CarregarLaudoAsync(idLaudo);
         if (laudo == null) return Resultado<LaudoRef>.NaoEncontrado();
         if (!LaudoFluxo.PodeReabrir(laudo, Perfil, IdUsuario)) return Resultado<LaudoRef>.Proibido();
+        var avisoReserva = LaudoFluxo.AvisoReserva(laudo, IdUsuario);
+        if (avisoReserva != null) return Resultado<LaudoRef>.Falha(avisoReserva, new LaudoRef(laudo.IdLaudo, laudo.Tipo));
 
         var refazMedicoes = LaudoFluxo.OperadorRefazMedicoes(laudo, Perfil, IdUsuario);
         laudo.Status = LaudoFluxo.StatusAoReabrir(laudo, Perfil, IdUsuario);
@@ -611,21 +709,122 @@ public class LaudoService : ILaudoService
             : "Laudo reaberto para correção.");
     }
 
-    // Exclusão só de rascunho: nunca enviado, EmAndamento e só por quem edita a estrutura (criador).
+    // Programador: qualquer laudo. Criador (projetista, ou operador do Legado): o seu, antes ou depois de enviar, até a aprovação.
+    // Os dados do laudo (medidas, checklist, anexos, histórico) saem junto, por cascata do banco.
     public async Task<Resultado<LaudoRef>> ExcluirAsync(int idLaudo)
     {
-        var laudo = await _db.Laudos.FindAsync(idLaudo);
+        var laudo = await _db.Laudos.Include(x => x.EditorAtual).FirstOrDefaultAsync(x => x.IdLaudo == idLaudo);
         if (laudo == null) return Resultado<LaudoRef>.NaoEncontrado();
-        if (!LaudoFluxo.PodeEditarEstrutura(laudo, Perfil, IdUsuario)) return Resultado<LaudoRef>.Proibido();
-        if (!LaudoFluxo.PodeExcluir(laudo, Perfil, IdUsuario))
-            return Resultado<LaudoRef>.Falha("Só é possível excluir um laudo que ainda não foi enviado.", new LaudoRef(laudo.IdLaudo, laudo.Tipo));
 
         var referencia = new LaudoRef(laudo.IdLaudo, laudo.Tipo);
+        var perfil = Perfil;
+        var idUsuario = IdUsuario;
+        if (!LaudoFluxo.TemDireitoDeExcluir(laudo, perfil, idUsuario))
+        {
+            // O criador que tenta excluir um laudo já aprovado recebe a explicação; os demais não deveriam nem ver o botão.
+            return LaudoFluxo.EhCriador(laudo, perfil, idUsuario) && laudo.Status == StatusLaudo.Aprovado
+                ? Resultado<LaudoRef>.Falha("Laudo aprovado só pode ser excluído pelo Programador.", referencia)
+                : Resultado<LaudoRef>.Proibido();
+        }
+
+        // Não tira o laudo de debaixo de quem está editando.
+        var avisoReserva = LaudoFluxo.AvisoReserva(laudo, idUsuario);
+        if (avisoReserva != null) return Resultado<LaudoRef>.Falha(avisoReserva, referencia);
+
         var idDispositivo = laudo.IdDispositivo;
+        var status = laudo.Status;
         _db.Laudos.Remove(laudo);
-        await _db.SaveChangesAsync();
-        await _dispositivos.RemoverSePendenteSemLaudosAsync(idDispositivo);   // não deixa dispositivo pendente sem laudo
+        try { await _db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException)
+        {
+            // O laudo mudou entre a leitura e a exclusão: melhor confirmar de novo do que apagar algo que a pessoa não viu.
+            _db.ChangeTracker.Clear();
+            return Resultado<LaudoRef>.Falha("O laudo foi alterado por outra pessoa agora há pouco. Abra-o de novo e confirme a exclusão.", referencia);
+        }
+
+        // O histórico do laudo vai junto com ele; este registro no log do servidor é o que fica de quem excluiu.
+        _logger.LogInformation("Laudo {IdLaudo} ({Tipo}, status {Status}) excluído pelo usuário {IdUsuario} ({Perfil}).",
+            referencia.IdLaudo, referencia.Tipo, status, idUsuario, perfil);
+        await _dispositivos.ReavaliarAposExclusaoAsync(idDispositivo);   // não deixa dispositivo ativo sem laudo aprovado nem pendente sem laudo
         return Resultado<LaudoRef>.Ok(referencia, "Laudo excluído.");
+    }
+
+    // ------------------------------------------------------------------ reserva de edição (autor depois do envio)
+
+    /// <summary>
+    /// Pede a reserva de forma atômica (um único UPDATE condicional): só vale se ninguém mais a tem, o laudo não foi aprovado
+    /// e, quando informada, a versão ainda é a que a pessoa viu. Devolve até quando a reserva vale, ou null se não conseguiu.
+    /// </summary>
+    private async Task<DateTime?> TentarReservarAsync(int idLaudo, int idUsuario, int? versaoEsperada)
+    {
+        var agora = DateTime.Now;
+        var expira = agora.AddMinutes(_opcoes.ReservaEdicaoMinutos);
+        var consulta = _db.Laudos.Where(x => x.IdLaudo == idLaudo
+            && x.Status != StatusLaudo.Aprovado
+            && (x.IdEditorAtual == null || x.IdEditorAtual == idUsuario || x.EdicaoExpiraEm == null || x.EdicaoExpiraEm <= agora));
+        if (versaoEsperada.HasValue)
+        {
+            var versao = versaoEsperada.Value;
+            consulta = consulta.Where(x => x.Versao == versao);
+        }
+        var alteradas = await consulta.ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.IdEditorAtual, (int?)idUsuario)
+            .SetProperty(x => x.EdicaoExpiraEm, (DateTime?)expira));
+        return alteradas > 0 ? expira : null;
+    }
+
+    public async Task<Resultado<LaudoRef>> IniciarEdicaoAsync(int idLaudo)
+    {
+        var laudo = await _db.Laudos.AsNoTracking().Include(x => x.EditorAtual).FirstOrDefaultAsync(x => x.IdLaudo == idLaudo);
+        if (laudo == null) return Resultado<LaudoRef>.NaoEncontrado();
+
+        var referencia = new LaudoRef(laudo.IdLaudo, laudo.Tipo);
+        var perfil = Perfil;
+        var idUsuario = IdUsuario;
+        if (!LaudoFluxo.EhAutor(laudo, perfil, idUsuario)) return Resultado<LaudoRef>.Proibido();
+        if (laudo.Status == StatusLaudo.Aprovado)
+            return Resultado<LaudoRef>.Falha("Laudo aprovado não pode mais ser alterado pelo autor.", referencia);
+        if (!LaudoFluxo.PodeRevisar(laudo, perfil, idUsuario))
+            return Resultado<LaudoRef>.Ok(referencia);   // o laudo ainda está na mesa do autor: é só editar, não precisa de reserva
+
+        var avisoReserva = LaudoFluxo.AvisoReserva(laudo, idUsuario);
+        if (avisoReserva != null) return Resultado<LaudoRef>.Falha(avisoReserva, referencia);
+
+        if (await TentarReservarAsync(idLaudo, idUsuario, versaoEsperada: null) == null)
+            return Resultado<LaudoRef>.Falha("Não foi possível reservar o laudo para edição agora. Tente novamente.", referencia);
+
+        return Resultado<LaudoRef>.Ok(referencia,
+            "Edição liberada. Enquanto você edita, ninguém mais altera este laudo. Salve ou cancele para liberar.");
+    }
+
+    public async Task<Resultado<LaudoRef>> EncerrarEdicaoAsync(int idLaudo)
+    {
+        var tipo = await _db.Laudos.AsNoTracking().Where(x => x.IdLaudo == idLaudo).Select(x => (TipoLaudo?)x.Tipo).FirstOrDefaultAsync();
+        if (tipo == null) return Resultado<LaudoRef>.NaoEncontrado();
+
+        var idUsuario = IdUsuario;
+        // Só libera a reserva que é da própria pessoa.
+        await _db.Laudos.Where(x => x.IdLaudo == idLaudo && x.IdEditorAtual == idUsuario)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.IdEditorAtual, (int?)null)
+                .SetProperty(x => x.EdicaoExpiraEm, (DateTime?)null));
+        return Resultado<LaudoRef>.Ok(new LaudoRef(idLaudo, tipo.Value), "Edição cancelada. Nenhuma alteração foi gravada.");
+    }
+
+    public async Task<Resultado> RenovarEdicaoAsync(int idLaudo, int versao)
+    {
+        var laudo = await _db.Laudos.AsNoTracking().Include(x => x.EditorAtual).FirstOrDefaultAsync(x => x.IdLaudo == idLaudo);
+        if (laudo == null) return Resultado.NaoEncontrado("Este laudo não existe mais.");
+        if (!LaudoFluxo.PodeRevisar(laudo, Perfil, IdUsuario))
+            return Resultado.Falha("Este laudo não pode mais ser editado por você (ele pode ter sido aprovado ou excluído).");
+        if (laudo.Versao != versao) return Resultado.Falha(MensagemLaudoAlterado);
+
+        var avisoReserva = LaudoFluxo.AvisoReserva(laudo, IdUsuario);
+        if (avisoReserva != null) return Resultado.Falha(avisoReserva);
+
+        return await TentarReservarAsync(idLaudo, IdUsuario, versao) != null
+            ? Resultado.Ok()
+            : Resultado.Falha("Não foi possível manter a reserva de edição. Abra o laudo de novo para continuar.");
     }
 
     // Reutiliza só dados técnicos (sem medições/resultados) e cria um novo laudo independente.
@@ -696,11 +895,13 @@ public class LaudoService : ILaudoService
     // Upload avulso (o formulário principal já envia os arquivos ao salvar). Mantido para compatibilidade.
     public async Task<Resultado<LaudoRef>> EnviarAnexoAsync(int idLaudo, CategoriaAnexo categoria, IFormFile? arquivo, CancellationToken cancellationToken = default)
     {
-        var laudo = await _db.Laudos.AsNoTracking().FirstOrDefaultAsync(x => x.IdLaudo == idLaudo, cancellationToken);
+        var laudo = await _db.Laudos.AsNoTracking().Include(x => x.EditorAtual).FirstOrDefaultAsync(x => x.IdLaudo == idLaudo, cancellationToken);
         if (laudo == null) return Resultado<LaudoRef>.NaoEncontrado();
         if (!LaudoFluxo.PodeAnexar(laudo, Perfil, IdUsuario, categoria)) return Resultado<LaudoRef>.Proibido();
 
         var referencia = new LaudoRef(laudo.IdLaudo, laudo.Tipo);
+        var avisoReserva = LaudoFluxo.AvisoReserva(laudo, IdUsuario);
+        if (avisoReserva != null) return Resultado<LaudoRef>.Falha(avisoReserva, referencia);
         try
         {
             var r = await _anexos.SalvarAsync(idLaudo, categoria, arquivo, cancellationToken);
@@ -743,7 +944,7 @@ public class LaudoService : ILaudoService
     private async Task<Laudo?> CarregarLaudoAsync(int id) => await _db.Laudos
         .Include(x => x.Dispositivo).ThenInclude(x => x.Produto)
         .Include(x => x.Dispositivo).ThenInclude(x => x.Categoria)
-        .Include(x => x.ResponsavelProjeto).Include(x => x.Conferente)
+        .Include(x => x.ResponsavelProjeto).Include(x => x.Conferente).Include(x => x.EditorAtual)
         .Include(x => x.Medidas).Include(x => x.Checklist).Include(x => x.Anexos)
         .Include(x => x.Historico).ThenInclude(x => x.Usuario)
         .Include(x => x.Corretiva).ThenInclude(x => x!.Ishikawa)
@@ -752,6 +953,9 @@ public class LaudoService : ILaudoService
         .FirstOrDefaultAsync(x => x.IdLaudo == id);
 
     private static ResultadoSalvarLaudo FalhaDeAcesso(MotivoFalha motivo) => new() { Sucesso = false, Motivo = motivo };
+
+    /// <summary>Gravação recusada porque o laudo mudou (ou está reservado): não há formulário para reexibir, só a mensagem.</summary>
+    private static ResultadoSalvarLaudo FalhaDeConflito(string mensagem) => new() { Sucesso = false, Motivo = MotivoFalha.Conflito, Erro = mensagem };
 
     private static ResultadoSalvarLaudo Invalido(List<ErroCampo> erros, LaudoFormViewModel formulario) => new()
     {

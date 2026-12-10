@@ -278,6 +278,16 @@ public class LaudosController : Controller
         return NoContent();
     }
 
+    // Chamada pela tela aberta de quem NÃO está editando: se outra pessoa reservou o laudo, a tela trava na hora.
+    [HttpGet("{id:int}/situacao-edicao")]
+    public async Task<IActionResult> SituacaoEdicao(int id)
+    {
+        var r = await _laudos.ConsultarEdicaoAsync(id);
+        if (!r.Sucesso) return StatusCode(r.Motivo == MotivoFalha.NaoEncontrado ? 404 : 403);
+        Response.Headers.CacheControl = "no-store";
+        return Ok(new { bloqueado = r.Valor!.Bloqueado, por = r.Valor.Por, versao = r.Valor.Versao });
+    }
+
     // Chamada pela tela a cada minuto enquanto o autor está usando: mantém a reserva.
     [HttpPost("{id:int}/renovar-edicao"), ValidateAntiForgeryToken]
     public async Task<IActionResult> RenovarEdicao(int id, int versao)

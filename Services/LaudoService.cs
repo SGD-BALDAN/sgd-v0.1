@@ -13,6 +13,9 @@ namespace SgdBaldan.Services;
 /// O controller só traduz HTTP (binding, TempData, redirect); toda decisão de "quem pode o quê" vem de LaudoFluxo
 /// e toda gravação acontece aqui. Aprovar/reprovar/custos ficam em AprovacaoService.
 /// </summary>
+/// <summary>Se outra pessoa (não quem pergunta) está com a reserva de edição, quem é, e a versão atual do laudo.</summary>
+public sealed record SituacaoEdicao(bool Bloqueado, string? Por, int Versao);
+
 public interface ILaudoService
 {
     /// <summary>Lista do tipo, já filtrada pelo perfil do usuário logado, com os contadores da tela.</summary>
@@ -48,6 +51,9 @@ public interface ILaudoService
 
     /// <summary>Mantém a reserva enquanto o autor está com a tela aberta. Só renova se o laudo continua na versão que ele abriu.</summary>
     Task<Resultado> RenovarEdicaoAsync(int idLaudo, int versao);
+
+    /// <summary>Situação da edição agora: a tela aberta consulta isto para travar quando outra pessoa começa a editar o laudo.</summary>
+    Task<Resultado<SituacaoEdicao>> ConsultarEdicaoAsync(int idLaudo);
 
     /// <summary>Cria um novo laudo com a estrutura (sem medições) de outro. O valor devolvido é o NOVO laudo.</summary>
     Task<Resultado<LaudoRef>> ReaproveitarAsync(int idLaudo);
@@ -825,6 +831,16 @@ public class LaudoService : ILaudoService
         return await TentarReservarAsync(idLaudo, IdUsuario, versao) != null
             ? Resultado.Ok()
             : Resultado.Falha("Não foi possível manter a reserva de edição. Abra o laudo de novo para continuar.");
+    }
+
+    public async Task<Resultado<SituacaoEdicao>> ConsultarEdicaoAsync(int idLaudo)
+    {
+        var laudo = await _db.Laudos.AsNoTracking().Include(x => x.EditorAtual).FirstOrDefaultAsync(x => x.IdLaudo == idLaudo);
+        if (laudo == null) return Resultado<SituacaoEdicao>.NaoEncontrado();
+        if (!LaudoFluxo.PodeVer(laudo, Perfil, IdUsuario)) return Resultado<SituacaoEdicao>.Proibido();
+
+        var bloqueado = LaudoFluxo.ReservaDeOutro(laudo, IdUsuario);
+        return Resultado<SituacaoEdicao>.Ok(new SituacaoEdicao(bloqueado, bloqueado ? LaudoFluxo.NomeDoEditor(laudo) : null, laudo.Versao));
     }
 
     // Reutiliza só dados técnicos (sem medições/resultados) e cria um novo laudo independente.

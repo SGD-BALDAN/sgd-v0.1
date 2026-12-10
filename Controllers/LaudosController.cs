@@ -309,7 +309,8 @@ public class LaudosController : Controller
     {
         var r = await _laudos.AbrirAnexoAsync(idAnexo, HttpContext.RequestAborted);
         if (NegarAcesso(r) is { } negado) return negado;
-        return File(r.Valor!.Conteudo, r.Valor.TipoMime);
+        Response.Headers.CacheControl = "private, max-age=3600";
+        return File(r.Valor!.Conteudo, r.Valor.TipoMime, enableRangeProcessing: true);
     }
 
     // ------------------------------------------------------------------ apoio

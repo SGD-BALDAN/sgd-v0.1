@@ -33,15 +33,26 @@ public class ArmazenamentoArquivos : IArmazenamentoArquivos
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private readonly string _pastaBase;
+    private readonly string? _pastaLegada;   // onde versões anteriores gravavam (dentro do projeto): só leitura
 
     public ArmazenamentoArquivos(IOptions<ArmazenamentoOptions> opcoes, IWebHostEnvironment ambiente)
     {
-        var pasta = string.IsNullOrWhiteSpace(opcoes.Value.Pasta)
-            ? Path.Combine("App_Data", "anexos")
-            : opcoes.Value.Pasta.Trim();
+        var configurada = opcoes.Value.Pasta?.Trim();
+        var legada = Path.GetFullPath(Path.Combine(ambiente.ContentRootPath, "App_Data", "anexos"));
 
-        _pastaBase = Path.GetFullPath(
-            Path.IsPathRooted(pasta) ? pasta : Path.Combine(ambiente.ContentRootPath, pasta));
+        // Gravar dentro da pasta do projeto faz o Visual Studio (observador de arquivos / Hot Reload) reagir a cada
+        // upload e parar ou reiniciar a aplicação. Sem caminho absoluto configurado, usa uma pasta do usuário, fora do projeto.
+        if (string.IsNullOrWhiteSpace(configurada) || !Path.IsPathRooted(configurada))
+        {
+            var dados = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(dados)) dados = Path.GetTempPath();
+            _pastaBase = Path.GetFullPath(Path.Combine(dados, "SgdBaldan", "anexos"));
+            _pastaLegada = legada;
+        }
+        else
+        {
+            _pastaBase = Path.GetFullPath(configurada);
+        }
 
         // Arquivos de laudo nunca podem ficar acessíveis como arquivo estático.
         if (!string.IsNullOrEmpty(ambiente.WebRootPath))
@@ -85,6 +96,11 @@ public class ArmazenamentoArquivos : IArmazenamentoArquivos
     public Task<Stream?> AbrirAsync(string caminho, CancellationToken cancellationToken = default)
     {
         var completo = Resolver(caminho);
+        if (!File.Exists(completo) && _pastaLegada != null)
+        {
+            var antigo = Resolver(caminho, _pastaLegada);   // anexos gravados por versões anteriores
+            if (File.Exists(antigo)) completo = antigo;
+        }
         if (!File.Exists(completo)) return Task.FromResult<Stream?>(null);
 
         Stream fluxo = new FileStream(completo, FileMode.Open, FileAccess.Read,
@@ -100,15 +116,16 @@ public class ArmazenamentoArquivos : IArmazenamentoArquivos
     }
 
     /// <summary>Converte o caminho relativo em absoluto e garante que ele continua dentro da pasta base.</summary>
-    private string Resolver(string caminho)
+    private string Resolver(string caminho, string? pastaBase = null)
     {
         if (string.IsNullOrWhiteSpace(caminho))
             throw new ArgumentException("Caminho do arquivo não informado.", nameof(caminho));
 
+        var baseDir = pastaBase ?? _pastaBase;
         var completo = Path.GetFullPath(
-            Path.Combine(_pastaBase, caminho.Replace('/', Path.DirectorySeparatorChar)));
+            Path.Combine(baseDir, caminho.Replace('/', Path.DirectorySeparatorChar)));
 
-        if (!completo.StartsWith(_pastaBase + Path.DirectorySeparatorChar, Comparacao))
+        if (!completo.StartsWith(baseDir + Path.DirectorySeparatorChar, Comparacao))
             throw new InvalidOperationException("Caminho de arquivo inválido.");
 
         return completo;

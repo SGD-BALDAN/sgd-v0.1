@@ -36,7 +36,12 @@
 .zm__pct { min-width: 52px; text-align: center; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .zm__stage { position: relative; flex: 1; overflow: hidden; cursor: grab; touch-action: none; }
 .zm__stage.zm--arrastando { cursor: grabbing; }
-.zm__img { position: absolute; left: 0; top: 0; max-width: none; max-height: none; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; background: #fff; will-change: transform; }
+.zm__img { position: absolute; left: 0; top: 0; max-width: none; max-height: none; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; background: #fff; image-rendering: auto; backface-visibility: hidden; }
 .zm__dica { padding: .4rem 1rem; text-align: center; color: var(--muted); font-size: .74rem; background: color-mix(in srgb, var(--panel-2) 90%, transparent); border-top: 1px solid var(--line); }
 body.zm-aberto { overflow: hidden; }
 @media (max-width: 600px) { .zm__dica { display: none; } .zm__nome { display: none; } .zm__bar { justify-content: center; } }
+
+/* Botão "Trocar imagem" (o clique na imagem abre o zoom, então a troca tem botão próprio) */
+.zmtrocar { margin-top: .5rem; padding: .45rem .9rem; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 600 .85rem var(--font); cursor: pointer; }
+.zmtrocar:hover, .zmtrocar:focus-visible { border-color: var(--acc); }
+.zmtrocar[hidden] { display: none; }

@@ -47,9 +47,16 @@ public static class LaudoFluxo
     public static bool NaFilaDoOperador(Laudo l) =>
         l.Modo == ModoLaudo.Projeto && l.Status == StatusLaudo.AguardandoOperador && l.IdConferente == null;
 
-    /// <summary>Status que ocupam a "fila" do usuário (limite por tipo).</summary>
-    public static bool OcupaFila(StatusLaudo s) =>
-        s is StatusLaudo.EmAndamento or StatusLaudo.AguardandoOperador or StatusLaudo.Reprovado;
+    /// <summary>
+    /// Laudo que ocupa a "fila" do usuário (limite por tipo). Rascunho e reprovado ocupam a fila de quem os criou.
+    /// Já enviado e aguardando operador (PROJETO) sai da fila do projetista; só ocupa a fila do operador que o assumiu (conferente).
+    /// </summary>
+    public static bool OcupaFila(StatusLaudo s, int? idConferente, int idUsuario) => s switch
+    {
+        StatusLaudo.EmAndamento or StatusLaudo.Reprovado => true,
+        StatusLaudo.AguardandoOperador => idConferente == idUsuario,
+        _ => false
+    };
 
     // ------------------------------------------------------------------ reserva de edição
 

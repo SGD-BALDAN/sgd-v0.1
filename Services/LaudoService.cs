@@ -124,10 +124,10 @@ public class LaudoService : ILaudoService
     /// <summary>Laudos do usuário deste tipo que ainda ocupam a fila (não conta aprovados nem os que estão com a gestão).</summary>
     private async Task<int> ContarFilaAsync(TipoLaudo tipo, int idUsuario)
     {
-        var status = await _db.Laudos.AsNoTracking()
+        var laudos = await _db.Laudos.AsNoTracking()
             .Where(x => x.Tipo == tipo && (x.IdResponsavelProjeto == idUsuario || x.IdConferente == idUsuario))
-            .Select(x => x.Status).ToListAsync();
-        return status.Count(LaudoFluxo.OcupaFila);
+            .Select(x => new { x.Status, x.IdConferente }).ToListAsync();
+        return laudos.Count(x => LaudoFluxo.OcupaFila(x.Status, x.IdConferente, idUsuario));
     }
 
 

@@ -123,7 +123,29 @@ public class AuthService : IAuthService
         var nome = Regex.Replace(modelo.Nome.Trim(), @"\s+", " ");
         if (modelo.PerfilSolicitado is null) return Resultado.Falha("Selecione o perfil de acesso.");
 
-        if (await _db.Usuarios.AnyAsync(u => u.Re == re))
+        var existente = await _db.Usuarios.FirstOrDefaultAsync(u => u.Re == re);
+
+        // Solicitação recusada não conta como cadastro: o RE pode ser usado de novo. O RE é único no banco, então a
+        // linha recusada (que nunca teve acesso nem laudos) é reaproveitada como uma nova solicitação pendente.
+        if (existente is { Status: StatusUsuario.Recusado })
+        {
+            existente.Nome = nome;
+            existente.Perfil = modelo.PerfilSolicitado.Value;
+            existente.Status = StatusUsuario.Pendente;
+            existente.DataCriacao = DateTime.Now;
+            existente.SenhaHash = _hasher.HashPassword(existente, modelo.Senha);
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                return Resultado.Falha("Não foi possível enviar a solicitação. Tente novamente.");
+            }
+            return Resultado.Ok();
+        }
+
+        if (existente != null)
             return Resultado.Falha("Este RE já possui cadastro.");
 
         var usuario = new Usuario

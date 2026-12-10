@@ -12,6 +12,13 @@ public class LaudosOptions
     /// <summary>Máximo de laudos por usuário e por tipo (em andamento + reprovados).</summary>
     [Range(1, 200)]
     public int LimiteFila { get; set; } = 20;
+
+    /// <summary>
+    /// Quanto tempo a reserva de edição (autor editando um laudo já enviado) vale sem ser renovada. A tela renova a cada minuto
+    /// enquanto o autor está usando; se ele fechar o navegador ou sair do computador, o laudo é liberado após este prazo.
+    /// </summary>
+    [Range(1, 120)]
+    public int ReservaEdicaoMinutos { get; set; } = 5;
 }
 
 /// <summary>Opções de autenticação (seção "Auth").</summary>

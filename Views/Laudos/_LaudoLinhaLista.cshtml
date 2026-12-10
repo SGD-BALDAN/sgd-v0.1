@@ -2,23 +2,34 @@
 @using SgdBaldan.Services
 @{
     var operador = ViewData["EhOperador"] as bool? ?? false;
+<<<<<<< Updated upstream
     var naFila = operador && LaudoFluxo.NaFilaDoOperador(Model);
     var tipoTxt = Model.Tipo == TipoLaudo.Liberacao ? "Liberação" : Model.Tipo == TipoLaudo.Preventiva ? "Preventiva" : "Corretiva";
     var tipoPill = Model.Tipo == TipoLaudo.Liberacao ? "pill--ok" : Model.Tipo == TipoLaudo.Preventiva ? "pill--info" : "pill--redo";
+=======
+    var reservado = LaudoFluxo.ReservaAtiva(Model);   // autor editando o laudo agora
+    var naFila = operador && LaudoFluxo.NaFilaDoOperador(Model) && !reservado;
+    var categoria = Model.Dispositivo.Categoria;
+>>>>>>> Stashed changes
     var criador = User.IsInRole(Papeis.Projetista) || User.IsInRole(Papeis.Operacional);
     var rotuloAcao = "Abrir";
     if (criador && Model.Status == StatusLaudo.EmAndamento) rotuloAcao = "Continuar";
     else if (criador && Model.Status == StatusLaudo.Reprovado) rotuloAcao = "Refazer";
     else if (operador && Model.Status == StatusLaudo.AguardandoOperador) rotuloAcao = "Preencher";
     else if (User.IsInRole(Papeis.Programador) && Model.Status == StatusLaudo.AguardandoAprovacao) rotuloAcao = "Analisar";
+<<<<<<< Updated upstream
     var busca = (Model.Dispositivo.Codigo + " " + Model.Dispositivo.Produto.Nome + " " + Model.OrdemServico).ToLowerInvariant();
+=======
+    if (reservado && (rotuloAcao == "Preencher" || rotuloAcao == "Analisar")) rotuloAcao = "Abrir";
+    var busca = (Model.Dispositivo.Codigo + " " + Model.Dispositivo.Produto.Nome + " " + categoria.Nome + " " + Model.OrdemServico).ToLowerInvariant();
+>>>>>>> Stashed changes
 }
 <tr data-busca="@busca">
   <td>@Model.Dispositivo.Codigo<div class="sub nota">OS @Model.OrdemServico</div></td>
   <td>@Model.Dispositivo.Produto.Nome</td>
   <td><span class="pill @tipoPill">@tipoTxt</span></td>
   <td>@Model.DataAtualizacao.ToString("dd/MM/yyyy HH:mm")</td>
-  <td><span class="pill @Model.Status.ClassePill()">@Model.Status.Rotulo()</span></td>
+  <td><span class="pill @Model.Status.ClassePill()">@Model.Status.Rotulo()</span>@if (reservado) { <div class="sub nota">Em edição por @LaudoFluxo.NomeDoEditor(Model)</div> }</td>
   <td>
     <div class="row-actions">
       @if (naFila)

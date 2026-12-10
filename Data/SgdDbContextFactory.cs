@@ -1,19 +1,45 @@
+
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.Extensions.Configuration;
 
 namespace SgdBaldan.Data;
 
-/// <summary>Permite que dotnet ef crie o DbContext em tempo de design sem iniciar a aplicação web.</summary>
 public sealed class SgdDbContextFactory : IDesignTimeDbContextFactory<SgdDbContext>
 {
     public SgdDbContext CreateDbContext(string[] args)
     {
-        var conexao = Environment.GetEnvironmentVariable("ConnectionStrings__Sgd")
-            ?? "Server=localhost;Port=3306;Database=sgd_dev;User=sgd_app;Password=;CharSet=utf8mb4;";
-        var versaoTexto = Environment.GetEnvironmentVariable("Database__MySqlVersion") ?? "8.0.36";
+        var ambiente =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Development";
+
+        var config = new ConfigurationBuilder()
+            .SetBasePath(Directory.GetCurrentDirectory())
+            .AddJsonFile("appsettings.json", optional: true)
+            .AddJsonFile($"appsettings.{ambiente}.json", optional: true)
+            .AddUserSecrets<SgdDbContextFactory>(optional: true)
+            .AddEnvironmentVariables()
+            .Build();
+
+        var conexao = config.GetConnectionString("Sgd");
+
+        if (string.IsNullOrWhiteSpace(conexao))
+        {
+            throw new InvalidOperationException(
+                "ConnectionStrings:Sgd não foi configurada."
+            );
+        }
+
+        var versaoTexto =
+            config["Database:MySqlVersion"] ?? "8.0.46";
+
         var opcoes = new DbContextOptionsBuilder<SgdDbContext>()
-            .UseMySql(conexao, new MySqlServerVersion(Version.Parse(versaoTexto)))
+            .UseMySql(
+                conexao,
+                new MySqlServerVersion(Version.Parse(versaoTexto))
+            )
             .Options;
+
         return new SgdDbContext(opcoes);
     }
 }

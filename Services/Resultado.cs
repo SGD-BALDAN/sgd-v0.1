@@ -1,5 +1,26 @@
 namespace SgdBaldan.Services;
 
+<<<<<<< Updated upstream
+=======
+/// <summary>Por que uma operação falhou. O controller usa isso para escolher entre 404, 403 ou mostrar a mensagem.</summary>
+public enum MotivoFalha
+{
+    Nenhum,
+    /// <summary>Regra de negócio ou validação: há uma mensagem para o usuário.</summary>
+    Regra,
+    NaoEncontrado,
+    Proibido,
+    /// <summary>O laudo foi alterado por outra pessoa (ou está reservado para edição): a gravação foi recusada e há uma mensagem para o usuário.</summary>
+    Conflito
+}
+
+/// <summary>Erro de validação. Campo vazio = erro geral do formulário (mesma convenção do ModelState).</summary>
+public record ErroCampo(string Campo, string Mensagem)
+{
+    public static ErroCampo Geral(string mensagem) => new("", mensagem);
+}
+
+>>>>>>> Stashed changes
 /// <summary>Resultado de uma operação de negócio (sucesso ou mensagem de erro para o usuário).</summary>
 public class Resultado
 {

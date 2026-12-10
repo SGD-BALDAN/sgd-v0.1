@@ -17,6 +17,7 @@
  <a class="back" href="~/laudos/liberacao"><span data-ic="back"></span>Voltar</a>
  <div class="head"><span class="badge-ic" data-ic="file"></span><div><h1>@(Model.Novo ? "Novo laudo de liberação" : "Laudo de liberação")</h1><p class="sub">Preencha as informações do laudo conforme o desenho técnico e valide o dispositivo.</p></div>@if (!Model.Novo) { <span class="sp"></span><span class="pill @Model.Status.ClassePill()">@Model.Status.Rotulo()</span> }</div>
  @await Html.PartialAsync("_LaudoAvisos", Model)
+ @await Html.PartialAsync("_LaudoReserva", Model)
  <div class="split">
   <section class="card"><h2><span data-ic="file"></span>Informações gerais</h2><div class="fg">
    @await Html.PartialAsync("_LaudoCampos", Model)

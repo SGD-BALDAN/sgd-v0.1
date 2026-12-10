@@ -63,7 +63,42 @@ public partial class LaudosController : Controller
             .Include(x => x.Dispositivo).ThenInclude(x => x.Produto)
             .Where(x => x.Tipo == tipo);
 
+<<<<<<< Updated upstream
         consulta = perfil switch
+=======
+    // ------------------------------------------------------------------ abrir / salvar
+
+    // /laudos/{id} e /laudos/editar/{id} (usada pela tela de Dispositivos) abrem o mesmo formulário.
+    [HttpGet("{id:int}")]
+    [HttpGet("editar/{id:int}")]
+    public async Task<IActionResult> Editar(int id)
+    {
+        var r = await _laudos.AbrirAsync(id);
+        if (NegarAcesso(r) is { } negado) return negado;
+        return View(NomeDaView(r.Valor!.Tipo, lista: false), r.Valor);
+    }
+
+    [HttpPost("{id:int}/salvar"), ValidateAntiForgeryToken, RequestSizeLimit(LimiteUpload)]
+    public async Task<IActionResult> Salvar(int id, LaudoFormViewModel vm)
+    {
+        // O número do dispositivo nunca muda depois do laudo criado, e a ordem de serviço só é enviada por quem edita
+        // a estrutura: o LaudoService valida a ordem de serviço quando ela é exigida.
+        ModelState.Remove(nameof(vm.Codigo));
+        ModelState.Remove(nameof(vm.OrdemServico));
+        var r = await _laudos.SalvarAsync(id, vm, ModelState.IsValid, HttpContext.RequestAborted);
+
+        // Laudo alterado por outra pessoa (ou reservado por quem está editando): não há o que reexibir, volta ao laudo atual.
+        if (r.Motivo == MotivoFalha.Conflito) { TempData["Erro"] = r.Erro; return Redirect(UrlLaudo(id)); }
+        return ResponderSalvamento(r);
+    }
+
+    /// <summary>Falha de validação: volta ao formulário. Sucesso: avisa e vai para a lista (se enviou) ou para o laudo.</summary>
+    private IActionResult ResponderSalvamento(ResultadoSalvarLaudo r)
+    {
+        if (NegarAcesso(r) is { } negado) return negado;
+
+        if (!r.Sucesso)
+>>>>>>> Stashed changes
         {
             // Projetista: os laudos que ele criou.
             PerfilUsuario.Projetista => consulta.Where(x => x.IdResponsavelProjeto == id),
@@ -77,8 +112,123 @@ public partial class LaudosController : Controller
             _ => consulta
         };
 
+<<<<<<< Updated upstream
         var itens = await consulta.OrderByDescending(x => x.DataAtualizacao).ToListAsync();
         var modelo = new LaudosListaViewModel
+=======
+        var salvamento = r.Valor!;
+        if (salvamento.Mensagem != null) TempData["Sucesso"] = salvamento.Mensagem;
+        if (salvamento.Avisos.Count > 0) TempData["Erro"] = string.Join("\n", salvamento.Avisos);
+        return Redirect(salvamento.Enviado ? UrlLista(salvamento.Tipo) : UrlLaudo(salvamento.IdLaudo));
+    }
+
+    // ------------------------------------------------------------------ passagem entre as pessoas
+    // projetista → fila dos operadores → operador → gestão. As telas chamam estas ações pelos botões da barra inferior.
+
+    [HttpPost("{id:int}/enviar"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Enviar(int id)
+    {
+        var r = await _laudos.EnviarAsync(id);
+        return Concluir(r, sucesso: r.Valor is null ? UrlLaudo(id) : UrlLista(r.Valor.Tipo), falha: UrlLaudo(id));
+    }
+
+    [HttpPost("{id:int}/assumir"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Assumir(int id)
+    {
+        var r = await _laudos.AssumirAsync(id);
+        return Concluir(r, sucesso: UrlLaudo(id), falha: r.Valor is null ? UrlLaudo(id) : UrlLista(r.Valor.Tipo));
+    }
+
+    [HttpPost("{id:int}/reabrir")]
+    [HttpPost("{id:int}/reenviar")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reabrir(int id) =>
+        Concluir(await _laudos.ReabrirAsync(id), sucesso: UrlLaudo(id), falha: UrlLaudo(id));
+
+    [HttpPost("{id:int}/excluir"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Excluir(int id)
+    {
+        var r = await _laudos.ExcluirAsync(id);
+        return Concluir(r, sucesso: r.Valor is null ? UrlLaudo(id) : UrlLista(r.Valor.Tipo), falha: UrlLaudo(id));
+    }
+
+    // ------------------------------------------------------------------ edição do autor depois do envio (reserva)
+
+    // "Editar laudo": o autor reserva o laudo; enquanto a reserva vale, o próximo da etapa só consulta.
+    [HttpPost("{id:int}/editar"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> IniciarEdicao(int id) =>
+        Concluir(await _laudos.IniciarEdicaoAsync(id), sucesso: UrlLaudo(id), falha: UrlLaudo(id));
+
+    [HttpPost("{id:int}/cancelar-edicao"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelarEdicao(int id) =>
+        Concluir(await _laudos.EncerrarEdicaoAsync(id), sucesso: UrlLaudo(id), falha: UrlLaudo(id));
+
+    // Chamada pelo navegador (sendBeacon) quando o autor fecha ou sai da tela de edição: libera a reserva sem esperar o prazo.
+    [HttpPost("{id:int}/liberar-edicao"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> LiberarEdicao(int id)
+    {
+        await _laudos.EncerrarEdicaoAsync(id);
+        return NoContent();
+    }
+
+    // Chamada pela tela a cada minuto enquanto o autor está usando: mantém a reserva.
+    [HttpPost("{id:int}/renovar-edicao"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> RenovarEdicao(int id, int versao)
+    {
+        var r = await _laudos.RenovarEdicaoAsync(id, versao);
+        if (r.Sucesso) return Ok(new { renovada = true });
+        return Conflict(new { mensagem = r.Erro ?? "Não foi possível manter a reserva de edição." });
+    }
+
+    // Reutiliza só dados técnicos (sem medições/resultados) e cria um novo laudo independente.
+    [HttpPost("{id:int}/reaproveitar"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reaproveitar(int id)
+    {
+        var r = await _laudos.ReaproveitarAsync(id);
+        return Concluir(r, sucesso: r.Valor is null ? UrlLaudo(id) : UrlLaudo(r.Valor.IdLaudo), falha: UrlLaudo(id));
+    }
+
+    // ------------------------------------------------------------------ anexos
+
+    // Upload avulso (o formulário principal já envia os arquivos ao salvar). Mantido para compatibilidade.
+    [HttpPost("{id:int}/anexos"), ValidateAntiForgeryToken, RequestSizeLimit(55 * 1024 * 1024)]
+    public async Task<IActionResult> EnviarAnexo(int id, IFormFile? arquivo, CategoriaAnexo categoria) =>
+        Concluir(await _laudos.EnviarAnexoAsync(id, categoria, arquivo, HttpContext.RequestAborted),
+            sucesso: UrlLaudo(id), falha: UrlLaudo(id));
+
+    // Sem nome de arquivo na resposta, imagens e PDFs abrem direto no navegador (e servem de <img> na tela).
+    [HttpGet("anexos/{idAnexo:int}/download")]
+    public async Task<IActionResult> DownloadAnexo(int idAnexo)
+    {
+        var r = await _laudos.AbrirAnexoAsync(idAnexo, HttpContext.RequestAborted);
+        if (NegarAcesso(r) is { } negado) return negado;
+        return File(r.Valor!.Conteudo, r.Valor.TipoMime);
+    }
+
+    // ------------------------------------------------------------------ apoio
+
+    /// <summary>404 ou 403 quando o resultado é de acesso; null quando a falha (se houver) é de regra.</summary>
+    private IActionResult? NegarAcesso(Resultado r)
+    {
+        if (r.Motivo == MotivoFalha.NaoEncontrado) return r.Erro is null ? NotFound() : NotFound(r.Erro);
+        if (r.Motivo == MotivoFalha.Proibido) return Forbid();
+        return null;
+    }
+
+    /// <summary>Sucesso: mensagem verde e vai para <paramref name="sucesso"/>. Falha de regra: mensagem vermelha e vai para <paramref name="falha"/>.</summary>
+    private IActionResult Concluir(Resultado r, string sucesso, string falha)
+    {
+        if (NegarAcesso(r) is { } negado) return negado;
+        if (!r.Sucesso) { TempData["Erro"] = r.Erro; return Redirect(falha); }
+        if (r.Mensagem != null) TempData["Sucesso"] = r.Mensagem;
+        return Redirect(sucesso);
+    }
+
+    /// <summary>Passa os erros de validação do serviço para o ModelState (sem repetir o que o binding já apontou).</summary>
+    private void AdicionarErros(Resultado r)
+    {
+        foreach (var erro in r.Erros)
+>>>>>>> Stashed changes
         {
             Tipo = tipo,
             Laudos = itens,

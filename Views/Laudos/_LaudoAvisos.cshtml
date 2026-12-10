@@ -1,4 +1,7 @@
 @model LaudoFormViewModel
+@{
+    var venceAs = Model.ReservaExpiraEm.HasValue ? Model.ReservaExpiraEm.Value.ToString("HH:mm") : null;
+}
 @await Html.PartialAsync("_Alertas")
 @if (!ViewData.ModelState.IsValid)
 {
@@ -15,7 +18,19 @@
 {
     <p class="banner" role="status"><b>Laudo reprovado — refazer.</b> Motivo: @(string.IsNullOrWhiteSpace(Model.MotivoReprovacao) ? "não informado" : Model.MotivoReprovacao)</p>
 }
-@if (Model.PodeAssumir)
+@if (Model.EdicaoBloqueadaPor != null)
+{
+    <p class="banner" role="status"><b>Laudo em edição por @Model.EdicaoBloqueadaPor.</b> Você só pode consultar; poderá continuar quando a edição terminar.</p>
+}
+else if (Model.EmRevisao)
+{
+    <p class="banner" role="status"><b>Você está editando um laudo que já foi enviado.</b> Enquanto você edita, ninguém mais altera este laudo. Clique em Salvar alterações ou Cancelar edição para liberá-lo.@if (venceAs != null) { <text> A reserva é renovada automaticamente enquanto você usa a tela; sem atividade, ela vence às @venceAs.</text> }</p>
+}
+else if (Model.PodeIniciarRevisao)
+{
+    <p class="banner" role="status">Este laudo já foi enviado, mas você continua podendo alterá-lo até a aprovação. Clique em <b>Editar laudo</b>: enquanto você editar, o próximo da etapa fica impedido de mexer nele.</p>
+}
+else if (Model.PodeAssumir)
 {
     <p class="banner" role="status">Este laudo está na fila dos operadores. Assuma o laudo para preencher as medições e o checklist.</p>
 }

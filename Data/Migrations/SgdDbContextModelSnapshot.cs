@@ -309,6 +309,10 @@ namespace SgdBaldan.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("data_inicio");
 
+                    b.Property<DateTime?>("EdicaoExpiraEm")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("edicao_expira_em");
+
                     b.Property<int?>("IdConferente")
                         .HasColumnType("int")
                         .HasColumnName("id_conferente");
@@ -316,6 +320,10 @@ namespace SgdBaldan.Data.Migrations
                     b.Property<int>("IdDispositivo")
                         .HasColumnType("int")
                         .HasColumnName("id_dispositivo");
+
+                    b.Property<int?>("IdEditorAtual")
+                        .HasColumnType("int")
+                        .HasColumnName("id_editor_atual");
 
                     b.Property<int?>("IdResponsavelProjeto")
                         .HasColumnType("int")
@@ -345,12 +353,19 @@ namespace SgdBaldan.Data.Migrations
                         .HasColumnType("varchar(20)")
                         .HasColumnName("tipo");
 
+                    b.Property<int>("Versao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int")
+                        .HasColumnName("versao");
+
                     b.HasKey("IdLaudo");
 
                     b.HasIndex("ChaveLiberacaoUnica")
                         .IsUnique();
 
                     b.HasIndex("IdConferente");
+
+                    b.HasIndex("IdEditorAtual");
 
                     b.HasIndex("IdResponsavelProjeto");
 
@@ -656,6 +671,11 @@ namespace SgdBaldan.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("SgdBaldan.Models.Usuario", "EditorAtual")
+                        .WithMany()
+                        .HasForeignKey("IdEditorAtual")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("SgdBaldan.Models.Usuario", "ResponsavelProjeto")
                         .WithMany()
                         .HasForeignKey("IdResponsavelProjeto")
@@ -664,6 +684,8 @@ namespace SgdBaldan.Data.Migrations
                     b.Navigation("Conferente");
 
                     b.Navigation("Dispositivo");
+
+                    b.Navigation("EditorAtual");
 
                     b.Navigation("ResponsavelProjeto");
                 });

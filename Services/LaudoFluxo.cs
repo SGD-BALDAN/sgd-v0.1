@@ -11,8 +11,12 @@ namespace SgdBaldan.Services;
 ///  • Projetista  → cria laudo modo PROJETO: define a estrutura (medidas/checklist) e envia ao operador. Não mede nem confere.
 ///  • Operacional → (a) assume laudo PROJETO da fila e preenche medições/checklist; 
 ///                  (b) cria laudo modo LEGADO: faz o papel do projetista E preenche os resultados.
-///  • Programador → só aprova/reprova (e registra custos); não cria nem edita o conteúdo.
+///  • Programador → aprova/reprova (e registra custos) e pode excluir qualquer laudo; não cria nem edita o conteúdo.
 ///  • Gerente     → somente leitura de todos os laudos.
+///
+/// Depois de enviar o laudo, o autor continua podendo alterá-lo (e o criador, excluí-lo) até a aprovação. Para isso ele pede
+/// uma RESERVA DE EDIÇÃO: enquanto ela vale, mais ninguém grava no laudo (o próximo da etapa só consulta). A reserva é
+/// renovada pela tela enquanto o autor trabalha e expira sozinha se ele sumir (ver ReservaAtiva).
 /// </summary>
 public static class LaudoFluxo
 {
@@ -43,21 +47,96 @@ public static class LaudoFluxo
     public static bool OcupaFila(StatusLaudo s) =>
         s is StatusLaudo.EmAndamento or StatusLaudo.AguardandoOperador or StatusLaudo.Reprovado;
 
+    // ------------------------------------------------------------------ reserva de edição
+
+    /// <summary>Há um autor editando o laudo agora (reserva ainda dentro do prazo).</summary>
+    public static bool ReservaAtiva(Laudo l) =>
+        l.IdEditorAtual.HasValue && l.EdicaoExpiraEm.HasValue && l.EdicaoExpiraEm.Value > DateTime.Now;
+
+    public static bool ReservaMinha(Laudo l, int idUsuario) => ReservaAtiva(l) && l.IdEditorAtual == idUsuario;
+
+    /// <summary>Outra pessoa está editando: quem não é ela não grava nada neste laudo.</summary>
+    public static bool ReservaDeOutro(Laudo l, int idUsuario) => ReservaAtiva(l) && l.IdEditorAtual != idUsuario;
+
+    public static string NomeDoEditor(Laudo l) => l.EditorAtual?.Nome ?? "outro usuário";
+
+    /// <summary>Mensagem para quem tentou mexer num laudo reservado por outra pessoa; null quando não há bloqueio.</summary>
+    public static string? AvisoReserva(Laudo l, int idUsuario) =>
+        ReservaDeOutro(l, idUsuario)
+            ? $"Este laudo está sendo editado por {NomeDoEditor(l)}. Tente novamente quando a edição terminar."
+            : null;
+
+    // ------------------------------------------------------------------ autoria
+
+    /// <summary>Quem fez o laudo: o projetista (modo Projeto) ou o operador que o criou (modo Legado). Só ele exclui o laudo.</summary>
+    public static bool EhCriador(Laudo l, PerfilUsuario perfil, int idUsuario) =>
+        (perfil == PerfilUsuario.Projetista && l.IdResponsavelProjeto == idUsuario)
+        || (perfil == PerfilUsuario.Operacional && l.Modo == ModoLaudo.Legado && l.IdConferente == idUsuario);
+
+    /// <summary>
+    /// Participou do laudo com uma etapa própria: o projetista que o criou ou o operador que o preencheu (criou, no Legado,
+    /// ou assumiu, no Projeto). Cada um só altera a sua parte.
+    /// </summary>
+    public static bool EhAutor(Laudo l, PerfilUsuario perfil, int idUsuario) =>
+        (perfil == PerfilUsuario.Projetista && l.IdResponsavelProjeto == idUsuario)
+        || (perfil == PerfilUsuario.Operacional && l.IdConferente == idUsuario);
+
+    /// <summary>
+    /// O laudo já saiu da mesa deste autor e ele pode voltar a alterá-lo (com reserva) até a aprovação.
+    /// Aprovado não se altera mais. Enquanto o laudo ainda está na mesa do autor (rascunho, ou operador preenchendo/refazendo)
+    /// vale o fluxo normal, sem reserva.
+    /// </summary>
+    public static bool PodeRevisar(Laudo l, PerfilUsuario perfil, int idUsuario)
+    {
+        if (l.Status == StatusLaudo.Aprovado) return false;
+        return perfil switch
+        {
+            // Projetista: depois do envio a estrutura continua sendo dele, inclusive nos reprovados.
+            PerfilUsuario.Projetista => l.IdResponsavelProjeto == idUsuario && (l.Status != StatusLaudo.EmAndamento || JaFoiEnviado(l)),
+            // Operador: depois que enviou para a aprovação do Programador (preenchendo/refazendo, vale o fluxo normal).
+            PerfilUsuario.Operacional => l.IdConferente == idUsuario && l.Status == StatusLaudo.AguardandoAprovacao,
+            _ => false
+        };
+    }
+
+    /// <summary>O autor está com a reserva vigente: pode alterar a sua parte.</summary>
+    public static bool EmRevisao(Laudo l, PerfilUsuario perfil, int idUsuario) =>
+        PodeRevisar(l, perfil, idUsuario) && ReservaMinha(l, idUsuario);
+
+    /// <summary>O autor pode pedir a reserva agora: o laudo já seguiu adiante e ninguém está editando.</summary>
+    public static bool PodeIniciarRevisao(Laudo l, PerfilUsuario perfil, int idUsuario) =>
+        PodeRevisar(l, perfil, idUsuario) && !ReservaAtiva(l);
+
     // ------------------------------------------------------------------ permissões
 
     /// <summary>No LEGADO o operador que criou o laudo é projetista + conferente enquanto o laudo está aberto.</summary>
     public static bool EhCriadorLegado(Laudo l, PerfilUsuario perfil, int idUsuario) =>
         perfil == PerfilUsuario.Operacional && l.Modo == ModoLaudo.Legado && l.IdConferente == idUsuario && LaudoAberto(l);
 
+<<<<<<< Updated upstream
     /// <summary>Altera medidas, checklist, cabeçalho e dados da corretiva.</summary>
     public static bool PodeEditarEstrutura(Laudo l, PerfilUsuario perfil, int idUsuario) =>
         (perfil == PerfilUsuario.Projetista && l.IdResponsavelProjeto == idUsuario && LaudoAberto(l))
         || EhCriadorLegado(l, perfil, idUsuario);
+=======
+    /// <summary>
+    /// Altera medidas, checklist, cabeçalho e dados da corretiva.
+    /// Projetista: no rascunho (EmAndamento e nunca enviado) ou, depois do envio, com a reserva de edição.
+    /// Operador do LEGADO: enquanto o laudo está aberto ou, depois de enviado, com a reserva de edição.
+    /// O operador de um PROJETO nunca altera a estrutura: ela é do projetista.
+    /// </summary>
+    public static bool PodeEditarEstrutura(Laudo l, PerfilUsuario perfil, int idUsuario) =>
+        (perfil == PerfilUsuario.Projetista && l.IdResponsavelProjeto == idUsuario
+            && l.Status == StatusLaudo.EmAndamento && !JaFoiEnviado(l))
+        || EhCriadorLegado(l, perfil, idUsuario)
+        || (EmRevisao(l, perfil, idUsuario) && EhCriador(l, perfil, idUsuario));
+>>>>>>> Stashed changes
 
-    /// <summary>Preenche medições e resultados do checklist.</summary>
+    /// <summary>Preenche medições e resultados do checklist (o operador, também depois de enviar, com a reserva de edição).</summary>
     public static bool PodePreencher(Laudo l, PerfilUsuario perfil, int idUsuario) =>
         (perfil == PerfilUsuario.Operacional && l.Modo == ModoLaudo.Projeto && l.IdConferente == idUsuario && l.Status == StatusLaudo.AguardandoOperador)
-        || EhCriadorLegado(l, perfil, idUsuario);
+        || EhCriadorLegado(l, perfil, idUsuario)
+        || (EmRevisao(l, perfil, idUsuario) && perfil == PerfilUsuario.Operacional);
 
     /// <summary>Abre o laudo (mesmo que só para leitura).</summary>
     public static bool PodeVer(Laudo l, PerfilUsuario perfil, int idUsuario) => perfil switch
@@ -68,6 +147,97 @@ public static class LaudoFluxo
         _ => false
     };
 
+<<<<<<< Updated upstream
+=======
+    /// <summary>Operador pode assumir um PROJETO que está na fila.</summary>
+    public static bool PodeAssumir(Laudo l, PerfilUsuario perfil) =>
+        perfil == PerfilUsuario.Operacional && NaFilaDoOperador(l);
+
+    /// <summary>Quem decide (aprova/reprova) e registra custos.</summary>
+    public static bool EhDecisor(PerfilUsuario perfil) => perfil == PerfilUsuario.Programador;
+
+    public static bool PodeDecidir(Laudo l, PerfilUsuario perfil) =>
+        EhDecisor(perfil) && l.Status == StatusLaudo.AguardandoAprovacao;
+
+    public static bool PodeRegistrarCustos(Laudo l, PerfilUsuario perfil) =>
+        EhDecisor(perfil) && (l.Status == StatusLaudo.AguardandoAprovacao || l.Status == StatusLaudo.Aprovado);
+
+    /// <summary>Operador que assumiu um PROJETO reprovado: pode refazer as medições (a estrutura continua sendo do projetista).</summary>
+    public static bool OperadorRefazMedicoes(Laudo l, PerfilUsuario perfil, int idUsuario) =>
+        l.Status == StatusLaudo.Reprovado && perfil == PerfilUsuario.Operacional
+        && l.Modo == ModoLaudo.Projeto && l.IdConferente == idUsuario;
+
+    /// <summary>
+    /// Reprovado só é reaberto por quem tem o laudo nas mãos: o operador que assumiu o PROJETO (refaz as medições)
+    /// ou o operador que criou o LEGADO. O projetista nunca reabre, para não disputar o laudo com o operador.
+    /// </summary>
+    public static bool PodeReabrir(Laudo l, PerfilUsuario perfil, int idUsuario) =>
+        l.Status == StatusLaudo.Reprovado && (OperadorRefazMedicoes(l, perfil, idUsuario) || EhCriadorLegado(l, perfil, idUsuario));
+
+    /// <summary>Para onde o laudo vai ao ser reaberto: o operador devolve ao próprio passo (aguardando operador); os demais, à mesa de quem criou.</summary>
+    public static StatusLaudo StatusAoReabrir(Laudo l, PerfilUsuario perfil, int idUsuario) =>
+        OperadorRefazMedicoes(l, perfil, idUsuario) ? StatusLaudo.AguardandoOperador : StatusLaudo.EmAndamento;
+
+    /// <summary>O laudo já saiu da mesa de quem o criou alguma vez (DataEnvio nunca é apagada, nem ao reabrir um reprovado).</summary>
+    public static bool JaFoiEnviado(Laudo l) => l.DataEnvio.HasValue;
+
+    /// <summary>
+    /// Direito de excluir, sem olhar a reserva. O Programador exclui qualquer laudo, em qualquer status.
+    /// O criador (projetista, ou operador do modo Legado) exclui o seu, antes ou depois de enviar, até a aprovação;
+    /// laudo aprovado só o Programador exclui.
+    /// </summary>
+    public static bool TemDireitoDeExcluir(Laudo l, PerfilUsuario perfil, int idUsuario) =>
+        perfil == PerfilUsuario.Programador
+        || (EhCriador(l, perfil, idUsuario) && l.Status != StatusLaudo.Aprovado);
+
+    /// <summary>Pode excluir agora: tem o direito e ninguém mais está editando o laudo.</summary>
+    public static bool PodeExcluir(Laudo l, PerfilUsuario perfil, int idUsuario) =>
+        TemDireitoDeExcluir(l, perfil, idUsuario) && !ReservaDeOutro(l, idUsuario);
+
+    /// <summary>Cada perfil só reaproveita o que pode criar, e só laudos já decididos (liberação nunca se repete).</summary>
+    public static bool PodeReaproveitar(Laudo l, PerfilUsuario perfil) =>
+    PodeCriar(perfil, l.Tipo)
+    && l.Tipo != TipoLaudo.Liberacao
+    && ModoDoPerfil(perfil) == l.Modo
+    && (l.Status == StatusLaudo.Aprovado || l.Status == StatusLaudo.Reprovado);
+
+    /// <summary>Quem edita a estrutura anexa tudo; o operador que preenche anexa só fotos; o Programador também anexa.</summary>
+    public static bool PodeAnexar(Laudo l, PerfilUsuario perfil, int idUsuario, CategoriaAnexo categoria) =>
+        PodeEditarEstrutura(l, perfil, idUsuario)
+        || (PodePreencher(l, perfil, idUsuario) && categoria is CategoriaAnexo.FotoOcorrencia or CategoriaAnexo.FotoTrabalho)
+        || perfil == PerfilUsuario.Programador;
+
+    /// <summary>Download/visualização: participantes do laudo, Programador ou Gerente.</summary>
+    public static bool PodeBaixarAnexo(Laudo l, PerfilUsuario perfil, int idUsuario) =>
+        perfil is PerfilUsuario.Programador or PerfilUsuario.Gerente
+        || l.IdResponsavelProjeto == idUsuario || l.IdConferente == idUsuario;
+
+    // ------------------------------------------------------------------ revisão do autor
+
+    /// <summary>Conteúdo mínimo que um laudo já enviado precisa continuar tendo depois de ser alterado pelo autor. Null = ok.</summary>
+    public static string? ValidarAposRevisao(Laudo l)
+    {
+        if (l.Medidas.Count == 0 && l.Checklist.Count == 0)
+            return "Defina ao menos uma medida ou um item de checklist.";
+        if (l.Tipo == TipoLaudo.Corretiva && l.Status == StatusLaudo.AguardandoAprovacao
+            && string.IsNullOrWhiteSpace(l.Corretiva?.DescricaoFalha))
+            return "Descreva a falha encontrada.";
+        return null;
+    }
+
+    /// <summary>Medida ou item de checklist ainda sem medição/resultado.</summary>
+    public static bool TemItensSemPreenchimento(Laudo l) =>
+        l.Medidas.Any(x => x.Resultado == ResultadoMedida.Aguardando)
+        || l.Checklist.Any(x => x.Resultado == ResultadoChecklist.Aguardando);
+
+    /// <summary>
+    /// Para onde volta um laudo que estava com o Programador quando o autor o altera e sobram itens sem preencher
+    /// (ex.: o projetista incluiu uma medida): quem preenche precisa completá-lo antes de ele ser aprovado.
+    /// </summary>
+    public static StatusLaudo StatusAoDevolverParaPreenchimento(Laudo l) =>
+        l.Modo == ModoLaudo.Projeto ? StatusLaudo.AguardandoOperador : StatusLaudo.EmAndamento;
+
+>>>>>>> Stashed changes
     // ------------------------------------------------------------------ medidas
 
     /// <summary>Lê "nominal ± tolerância" (vírgula decimal pt-BR). Aceita também "+/-".</summary>

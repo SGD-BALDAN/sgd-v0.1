@@ -481,6 +481,38 @@
         if (!saindoPeloFormulario) navigator.sendBeacon(reserva.dataset.liberar, corpo({}));
       });
     }
+
+    // ---- Tela aberta de quem pode gravar, mas que não está com a reserva: se outra pessoa (ex.: o projetista editando
+    // um laudo já enviado) passar a editar, ou o laudo mudar, a tela trava na hora, sem esperar o clique em Salvar.
+    const consulta = $('#consulta-edicao');
+    if (consulta) {
+      const avisoEdicao = $('#edicaoAviso');
+      const versaoAberta = consulta.dataset.versao;
+      let travado = false;
+      const travar = mensagem => {
+        travado = true;
+        $$('input:not([type=hidden]), select, textarea, button', form).forEach(el => { el.disabled = true; });
+        if (!avisoEdicao) return;
+        const atualizar = document.createElement('a');
+        atualizar.href = location.href; atualizar.textContent = 'Atualizar a página';
+        avisoEdicao.replaceChildren(mensagem + ' ', atualizar);
+        avisoEdicao.hidden = false;
+        avisoEdicao.scrollIntoView({ block: 'nearest' });
+      };
+      const checar = async () => {
+        if (travado || document.hidden) return;
+        try {
+          const r = await fetch(consulta.dataset.url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+          if (!r.ok) return;
+          const s = await r.json();
+          if (s.bloqueado) travar(`${s.por || 'Outra pessoa'} começou a editar este laudo. Você só pode consultar; poderá continuar quando a edição terminar.`);
+          else if (String(s.versao) !== versaoAberta) travar('Este laudo foi alterado por outra pessoa depois que você abriu a tela.');
+        } catch { /* sem rede: tenta de novo no próximo ciclo */ }
+      };
+      setInterval(checar, 8000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) checar(); });
+      window.addEventListener('pageshow', () => { if (travado) $$('button', form).forEach(b => { b.disabled = true; }); });
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();

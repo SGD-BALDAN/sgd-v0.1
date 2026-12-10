@@ -5,6 +5,16 @@
 {
     <input type="hidden" name="Versao" value="@Model.Versao" />
 }
+@if (!Model.Novo && !Model.EmRevisao
+     && (Model.PodeSalvar || Model.PodeDecidir || Model.PodeRegistrarCustos || Model.PodeIniciarRevisao || Model.PodeAssumir))
+{
+    @* Tela de quem pode agir no laudo (gravar, decidir, assumir, pedir a edição) mas não está com a reserva: o laudo-form.js
+       confere se outra pessoa passou a editar (ex.: o operador depois de enviar à aprovação) e trava a tela. *@
+    <span id="consulta-edicao" hidden
+          data-versao="@Model.Versao"
+          data-url="@Url.Content("~/laudos/" + Model.IdLaudo + "/situacao-edicao")"></span>
+    <p class="banner" id="edicaoAviso" role="alert" hidden></p>
+}
 @if (Model.EmRevisao)
 {
     <span id="reserva-edicao" hidden

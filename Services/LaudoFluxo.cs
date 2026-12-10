@@ -131,16 +131,18 @@ public static class LaudoFluxo
     /// O operador de um PROJETO nunca altera a estrutura: ela é do projetista.
     /// </summary>
     public static bool PodeEditarEstrutura(Laudo l, PerfilUsuario perfil, int idUsuario) =>
-        (perfil == PerfilUsuario.Projetista && l.IdResponsavelProjeto == idUsuario
+        !ReservaDeOutro(l, idUsuario)   // outra pessoa está editando: ninguém mais grava
+        && ((perfil == PerfilUsuario.Projetista && l.IdResponsavelProjeto == idUsuario
             && l.Status == StatusLaudo.EmAndamento && !JaFoiEnviado(l))
         || EhCriadorLegado(l, perfil, idUsuario)
-        || (EmRevisao(l, perfil, idUsuario) && EhCriador(l, perfil, idUsuario));
+        || (EmRevisao(l, perfil, idUsuario) && EhCriador(l, perfil, idUsuario)));
 
     /// <summary>Preenche medições e resultados do checklist (o operador, também depois de enviar, com a reserva de edição).</summary>
     public static bool PodePreencher(Laudo l, PerfilUsuario perfil, int idUsuario) =>
-        (perfil == PerfilUsuario.Operacional && l.Modo == ModoLaudo.Projeto && l.IdConferente == idUsuario && l.Status == StatusLaudo.AguardandoOperador)
-        || EhCriadorLegado(l, perfil, idUsuario)
-        || (EmRevisao(l, perfil, idUsuario) && perfil == PerfilUsuario.Operacional);
+        !ReservaDeOutro(l, idUsuario)   // o projetista está editando o laudo enviado: o operador só consulta até ele terminar
+        && ((perfil == PerfilUsuario.Operacional && l.Modo == ModoLaudo.Projeto && l.IdConferente == idUsuario && l.Status == StatusLaudo.AguardandoOperador)
+            || EhCriadorLegado(l, perfil, idUsuario)
+            || (EmRevisao(l, perfil, idUsuario) && perfil == PerfilUsuario.Operacional));
 
     /// <summary>Abre o laudo (mesmo que só para leitura).</summary>
     public static bool PodeVer(Laudo l, PerfilUsuario perfil, int idUsuario) => perfil switch

@@ -20,10 +20,14 @@ public class LaudoConfiguration : IEntityTypeConfiguration<Laudo>
         b.Property(x => x.DataEnvio).HasColumnType("datetime(6)");
         b.Property(x => x.CustoMaterial).HasColumnType("decimal(10,2)");
         b.Property(x => x.CustoMaoObra).HasColumnType("decimal(10,2)");
+        b.Property(x => x.Versao).IsConcurrencyToken();
+        b.Property(x => x.EdicaoExpiraEm).HasColumnType("datetime(6)");
 
         b.HasOne(x => x.Dispositivo).WithMany(d => d.Laudos).HasForeignKey(x => x.IdDispositivo).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.ResponsavelProjeto).WithMany().HasForeignKey(x => x.IdResponsavelProjeto).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Conferente).WithMany().HasForeignKey(x => x.IdConferente).OnDelete(DeleteBehavior.Restrict);
+        // Se o usuário que segura a reserva deixar de existir, a reserva simplesmente some.
+        b.HasOne(x => x.EditorAtual).WithMany().HasForeignKey(x => x.IdEditorAtual).OnDelete(DeleteBehavior.SetNull);
 
         b.HasIndex(x => new { x.IdDispositivo, x.Tipo });
         b.HasIndex(x => x.Status);

@@ -28,10 +28,22 @@
     </section>
 }
 <div class="actions">
- <a class="btn" href="@voltar"><span data-ic="@(Model.SomenteLeitura && !Model.Novo ? "back" : "x")"></span>@(Model.SomenteLeitura && !Model.Novo ? "Voltar" : "Cancelar")</a>
+ @if (Model.EmRevisao)
+ {
+     <button class="btn" type="submit" formaction="@Rota("cancelar-edicao")" formnovalidate><span data-ic="x"></span>Cancelar edição</button>
+ }
+ else
+ {
+     <a class="btn" href="@voltar"><span data-ic="@(Model.SomenteLeitura && !Model.Novo ? "back" : "x")"></span>@(Model.SomenteLeitura && !Model.Novo ? "Voltar" : "Cancelar")</a>
+ }
  @if (Model.PodeExcluir)
  {
-     <button class="btn" type="submit" formaction="@Rota("excluir")" formnovalidate data-confirmar="Excluir este laudo? Esta ação não pode ser desfeita."><span data-ic="trash"></span>Excluir</button>
+     var jaEnviado = Model.Status != StatusLaudo.EmAndamento;
+     <button class="btn" type="submit" formaction="@Rota("excluir")" formnovalidate data-confirmar="@(jaEnviado ? "Excluir este laudo? Ele já foi enviado: os dados e o histórico dele serão apagados. Esta ação não pode ser desfeita." : "Excluir este laudo? Esta ação não pode ser desfeita.")"><span data-ic="trash"></span>Excluir</button>
+ }
+ @if (Model.PodeIniciarRevisao)
+ {
+     <button class="btn pri" type="submit" formaction="@Rota("editar")" formnovalidate><span data-ic="file"></span>Editar laudo</button>
  }
  @if (Model.PodeReaproveitar)
  {
@@ -41,9 +53,9 @@
  {
      <button class="btn pri" type="submit" formaction="@Rota("assumir")" formnovalidate><span data-ic="file"></span>Assumir laudo</button>
  }
- @if (Model.PodeSalvar && Model.Status != StatusLaudo.Reprovado)
+ @if (Model.PodeSalvar && (Model.Status != StatusLaudo.Reprovado || Model.EmRevisao))
  {
-     <button class="btn" type="submit" name="Acao" value="salvar"><span data-ic="save"></span>Salvar laudo</button>
+     <button class="btn @(Model.EmRevisao ? "pri" : "")" type="submit" name="Acao" value="salvar"><span data-ic="save"></span>@(Model.EmRevisao ? "Salvar alterações" : "Salvar laudo")</button>
  }
  @if (Model.PodeReabrir)
  {

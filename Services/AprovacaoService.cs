@@ -13,13 +13,14 @@ public interface IAprovacaoService
     /// <summary>Laudos aguardando decisão, do mais antigo para o mais novo.</summary>
     Task<List<Laudo>> ListarPendentesAsync();
 
-    Task<Resultado<LaudoRef>> AprovarAsync(int idLaudo);
+    /// <param name="versao">Versão do laudo que o Programador estava vendo. Se o autor alterou o laudo depois, a decisão é recusada.</param>
+    Task<Resultado<LaudoRef>> AprovarAsync(int idLaudo, int? versao = null);
 
     /// <summary>O motivo é obrigatório e fica no histórico (é o que o criador vê ao reabrir o laudo).</summary>
-    Task<Resultado<LaudoRef>> ReprovarAsync(int idLaudo, string? motivo);
+    Task<Resultado<LaudoRef>> ReprovarAsync(int idLaudo, string? motivo, int? versao = null);
 
     /// <param name="entradaValida">Se o binding dos valores digitados passou (ModelState.IsValid no controller).</param>
-    Task<Resultado<LaudoRef>> RegistrarCustosAsync(int idLaudo, decimal? custoMaterial, decimal? custoMaoObra, bool entradaValida);
+    Task<Resultado<LaudoRef>> RegistrarCustosAsync(int idLaudo, decimal? custoMaterial, decimal? custoMaoObra, bool entradaValida, int? versao = null);
 }
 
 public class AprovacaoService : IAprovacaoService
@@ -39,15 +40,30 @@ public class AprovacaoService : IAprovacaoService
             .Where(l => l.Status == StatusLaudo.AguardandoAprovacao)
             .OrderBy(l => l.DataEnvio).ToListAsync();
 
-    public async Task<Resultado<LaudoRef>> AprovarAsync(int idLaudo)
+    /// <summary>
+    /// Barreiras de concorrência comuns às decisões: o autor está editando o laudo (reserva) ou o laudo mudou depois que o
+    /// Programador o abriu. Null = pode seguir.
+    /// </summary>
+    private string? BloqueioDeConcorrencia(Laudo laudo, int? versao)
+    {
+        var aviso = LaudoFluxo.AvisoReserva(laudo, _usuario.IdUsuario);
+        if (aviso != null) return aviso;
+        if (versao.HasValue && versao.Value != laudo.Versao)
+            return "O laudo foi alterado depois que você o abriu. Revise as alterações e decida novamente.";
+        return null;
+    }
+
+    public async Task<Resultado<LaudoRef>> AprovarAsync(int idLaudo, int? versao = null)
     {
         if (!LaudoFluxo.EhDecisor(_usuario.Perfil)) return Resultado<LaudoRef>.Proibido();
-        var laudo = await _db.Laudos.Include(l => l.Dispositivo).FirstOrDefaultAsync(l => l.IdLaudo == idLaudo);
+        var laudo = await _db.Laudos.Include(l => l.Dispositivo).Include(l => l.EditorAtual).FirstOrDefaultAsync(l => l.IdLaudo == idLaudo);
         if (laudo == null) return Resultado<LaudoRef>.NaoEncontrado();
 
         var referencia = new LaudoRef(laudo.IdLaudo, laudo.Tipo);
         if (!LaudoFluxo.PodeDecidir(laudo, _usuario.Perfil))
             return Resultado<LaudoRef>.Falha("Laudo não está aguardando aprovação.", referencia);
+        var bloqueio = BloqueioDeConcorrencia(laudo, versao);
+        if (bloqueio != null) return Resultado<LaudoRef>.Falha(bloqueio, referencia);
 
         laudo.Status = StatusLaudo.Aprovado;
         laudo.DataAtualizacao = DateTime.Now;
@@ -56,15 +72,17 @@ public class AprovacaoService : IAprovacaoService
         return Resultado<LaudoRef>.Ok(referencia, "Laudo aprovado.");
     }
 
-    public async Task<Resultado<LaudoRef>> ReprovarAsync(int idLaudo, string? motivo)
+    public async Task<Resultado<LaudoRef>> ReprovarAsync(int idLaudo, string? motivo, int? versao = null)
     {
         if (!LaudoFluxo.EhDecisor(_usuario.Perfil)) return Resultado<LaudoRef>.Proibido();
-        var laudo = await _db.Laudos.FirstOrDefaultAsync(l => l.IdLaudo == idLaudo);
+        var laudo = await _db.Laudos.Include(l => l.EditorAtual).FirstOrDefaultAsync(l => l.IdLaudo == idLaudo);
         if (laudo == null) return Resultado<LaudoRef>.NaoEncontrado();
 
         var referencia = new LaudoRef(laudo.IdLaudo, laudo.Tipo);
         if (!LaudoFluxo.PodeDecidir(laudo, _usuario.Perfil))
             return Resultado<LaudoRef>.Falha("Laudo não está aguardando aprovação.", referencia);
+        var bloqueio = BloqueioDeConcorrencia(laudo, versao);
+        if (bloqueio != null) return Resultado<LaudoRef>.Falha(bloqueio, referencia);
         if (string.IsNullOrWhiteSpace(motivo))
             return Resultado<LaudoRef>.Falha("Informe o motivo da reprovação.", referencia);
 
@@ -75,15 +93,17 @@ public class AprovacaoService : IAprovacaoService
     }
 
     // Custos: registrados na aprovação e atualizáveis depois dela.
-    public async Task<Resultado<LaudoRef>> RegistrarCustosAsync(int idLaudo, decimal? custoMaterial, decimal? custoMaoObra, bool entradaValida)
+    public async Task<Resultado<LaudoRef>> RegistrarCustosAsync(int idLaudo, decimal? custoMaterial, decimal? custoMaoObra, bool entradaValida, int? versao = null)
     {
         if (!LaudoFluxo.EhDecisor(_usuario.Perfil)) return Resultado<LaudoRef>.Proibido();
-        var laudo = await _db.Laudos.FirstOrDefaultAsync(l => l.IdLaudo == idLaudo);
+        var laudo = await _db.Laudos.Include(l => l.EditorAtual).FirstOrDefaultAsync(l => l.IdLaudo == idLaudo);
         if (laudo == null) return Resultado<LaudoRef>.NaoEncontrado();
 
         var referencia = new LaudoRef(laudo.IdLaudo, laudo.Tipo);
         if (!LaudoFluxo.PodeRegistrarCustos(laudo, _usuario.Perfil))
             return Resultado<LaudoRef>.Falha("Os custos só podem ser registrados durante a aprovação ou após a aprovação.", referencia);
+        var bloqueio = BloqueioDeConcorrencia(laudo, versao);
+        if (bloqueio != null) return Resultado<LaudoRef>.Falha(bloqueio, referencia);
 
         if (!entradaValida || !CustoValido(custoMaterial) || !CustoValido(custoMaoObra))
             return Resultado<LaudoRef>.Falha("Os custos devem ser valores entre R$ 0,00 e R$ 99.999.999,99 (use vírgula nos centavos).", referencia);

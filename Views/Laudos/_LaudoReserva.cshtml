@@ -1,0 +1,15 @@
+@model LaudoFormViewModel
+@* Campo oculto com a versão do laudo (detecta alteração feita por outra pessoa) e, na revisão do autor,
+   os dados que o laudo-form.js usa para manter e liberar a reserva de edição. Vai dentro do <form>. *@
+@if (!Model.Novo)
+{
+    <input type="hidden" name="Versao" value="@Model.Versao" />
+}
+@if (Model.EmRevisao)
+{
+    <span id="reserva-edicao" hidden
+          data-versao="@Model.Versao"
+          data-renovar="@Url.Content("~/laudos/" + Model.IdLaudo + "/renovar-edicao")"
+          data-liberar="@Url.Content("~/laudos/" + Model.IdLaudo + "/liberar-edicao")"></span>
+    <p class="banner" id="reservaAviso" role="alert" hidden></p>
+}

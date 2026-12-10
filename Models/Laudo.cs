@@ -27,6 +27,18 @@ public class Laudo
     public decimal? CustoMaterial { get; set; }
     public decimal? CustoMaoObra { get; set; }
 
+    /// <summary>
+    /// Controle de concorrência: sobe a cada gravação do laudo (ver SgdDbContext). O formulário devolve a versão que abriu;
+    /// se for outra, alguém alterou o laudo no meio do caminho e a gravação é recusada.
+    /// </summary>
+    public int Versao { get; set; }
+
+    /// <summary>Autor que está editando o laudo depois de tê-lo enviado (reserva de edição). Nulo = ninguém.</summary>
+    public int? IdEditorAtual { get; set; }
+    public Usuario? EditorAtual { get; set; }
+    /// <summary>Até quando a reserva vale. A tela renova enquanto o autor está usando; se ele sumir, a reserva expira sozinha.</summary>
+    public DateTime? EdicaoExpiraEm { get; set; }
+
     public LaudoCorretiva? Corretiva { get; set; }
     public ICollection<MedidaEspecificacao> Medidas { get; set; } = new List<MedidaEspecificacao>();
     public ICollection<ItemChecklist> Checklist { get; set; } = new List<ItemChecklist>();

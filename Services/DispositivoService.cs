@@ -25,6 +25,12 @@ public interface IDispositivoService
 
     /// <summary>Remove o dispositivo se ele ainda está Pendente e ficou sem nenhum laudo.</summary>
     Task RemoverSePendenteSemLaudosAsync(int idDispositivo);
+
+    /// <summary>
+    /// Depois de excluir um laudo: o dispositivo só é Ativo por ter um laudo aprovado. Se não restou nenhum, volta a Pendente
+    /// (aguardando o 1º laudo aprovado) e, se ficou sem laudo algum, é removido.
+    /// </summary>
+    Task ReavaliarAposExclusaoAsync(int idDispositivo);
 }
 
 public class DispositivoService : IDispositivoService
@@ -248,6 +254,19 @@ public class DispositivoService : IDispositivoService
         if (d == null || d.Status != StatusDispositivo.Pendente) return;
         d.Ativar();
         await _db.SaveChangesAsync();
+    }
+
+    public async Task ReavaliarAposExclusaoAsync(int idDispositivo)
+    {
+        var d = await _db.Dispositivos.FirstOrDefaultAsync(x => x.IdDispositivo == idDispositivo);
+        if (d == null) return;
+        if (d.Status == StatusDispositivo.Ativo
+            && !await _db.Laudos.AnyAsync(l => l.IdDispositivo == idDispositivo && l.Status == StatusLaudo.Aprovado))
+        {
+            d.Status = StatusDispositivo.Pendente;
+            await _db.SaveChangesAsync();
+        }
+        await RemoverSePendenteSemLaudosAsync(idDispositivo);
     }
 
     public async Task RemoverSePendenteSemLaudosAsync(int idDispositivo)

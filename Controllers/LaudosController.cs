@@ -205,7 +205,11 @@ public class LaudosController : Controller
         // a estrutura: o LaudoService valida a ordem de serviço quando ela é exigida.
         ModelState.Remove(nameof(vm.Codigo));
         ModelState.Remove(nameof(vm.OrdemServico));
-        return ResponderSalvamento(await _laudos.SalvarAsync(id, vm, ModelState.IsValid, HttpContext.RequestAborted));
+        var r = await _laudos.SalvarAsync(id, vm, ModelState.IsValid, HttpContext.RequestAborted);
+
+        // Laudo alterado por outra pessoa (ou reservado por quem está editando): não há o que reexibir, volta ao laudo atual.
+        if (r.Motivo == MotivoFalha.Conflito) { TempData["Erro"] = r.Erro; return Redirect(UrlLaudo(id)); }
+        return ResponderSalvamento(r);
     }
 
     /// <summary>Falha de validação: volta ao formulário. Sucesso: avisa e vai para a lista (se enviou) ou para o laudo.</summary>
@@ -253,6 +257,34 @@ public class LaudosController : Controller
     {
         var r = await _laudos.ExcluirAsync(id);
         return Concluir(r, sucesso: r.Valor is null ? UrlLaudo(id) : UrlLista(r.Valor.Tipo), falha: UrlLaudo(id));
+    }
+
+    // ------------------------------------------------------------------ edição do autor depois do envio (reserva)
+
+    // "Editar laudo": o autor reserva o laudo; enquanto a reserva vale, o próximo da etapa só consulta.
+    [HttpPost("{id:int}/editar"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> IniciarEdicao(int id) =>
+        Concluir(await _laudos.IniciarEdicaoAsync(id), sucesso: UrlLaudo(id), falha: UrlLaudo(id));
+
+    [HttpPost("{id:int}/cancelar-edicao"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelarEdicao(int id) =>
+        Concluir(await _laudos.EncerrarEdicaoAsync(id), sucesso: UrlLaudo(id), falha: UrlLaudo(id));
+
+    // Chamada pelo navegador (sendBeacon) quando o autor fecha ou sai da tela de edição: libera a reserva sem esperar o prazo.
+    [HttpPost("{id:int}/liberar-edicao"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> LiberarEdicao(int id)
+    {
+        await _laudos.EncerrarEdicaoAsync(id);
+        return NoContent();
+    }
+
+    // Chamada pela tela a cada minuto enquanto o autor está usando: mantém a reserva.
+    [HttpPost("{id:int}/renovar-edicao"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> RenovarEdicao(int id, int versao)
+    {
+        var r = await _laudos.RenovarEdicaoAsync(id, versao);
+        if (r.Sucesso) return Ok(new { renovada = true });
+        return Conflict(new { mensagem = r.Erro ?? "Não foi possível manter a reserva de edição." });
     }
 
     // Reutiliza só dados técnicos (sem medições/resultados) e cria um novo laudo independente.

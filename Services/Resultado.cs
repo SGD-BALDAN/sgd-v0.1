@@ -7,7 +7,9 @@ public enum MotivoFalha
     /// <summary>Regra de negócio ou validação: há uma mensagem para o usuário.</summary>
     Regra,
     NaoEncontrado,
-    Proibido
+    Proibido,
+    /// <summary>O laudo foi alterado por outra pessoa (ou está reservado para edição): a gravação foi recusada e há uma mensagem para o usuário.</summary>
+    Conflito
 }
 
 /// <summary>Erro de validação. Campo vazio = erro geral do formulário (mesma convenção do ModelState).</summary>

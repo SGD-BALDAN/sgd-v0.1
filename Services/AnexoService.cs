@@ -83,6 +83,8 @@ public class AnexoService : IAnexoService
         {
             // Não deixa arquivo órfão no disco se o registro no banco falhar.
             _logger.LogError(ex, "Falha ao registrar o anexo do laudo {IdLaudo}; removendo o arquivo gravado.", idLaudo);
+            // Sem isto o registro falho continua "pendente" no contexto e derruba os próximos SaveChanges (ex.: o envio do laudo).
+            _db.Entry(anexo).State = EntityState.Detached;
             try { await _arquivos.ExcluirAsync(caminho, CancellationToken.None); }
             catch (Exception exLimpeza) { _logger.LogWarning(exLimpeza, "Não foi possível remover o arquivo órfão {Caminho}.", caminho); }
             throw;

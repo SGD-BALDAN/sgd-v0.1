@@ -357,14 +357,29 @@
       cod?.addEventListener('blur', carregarReplicacaoAutomatica);
 
     // ---- Pré-visualização de arquivos (o envio acontece ao salvar)
-    const file = $('#file'), prev = $('#prev');
+    const file = $('#file'), prev = $('#prev'), trocar = $('#trocarDesenho');
+    const LIMITE_MB = 50;
+    let urlDesenho = null;
+    // O clique na imagem abre o zoom (e bloqueia o seletor do <label>): a troca é feita por este botão.
+    trocar?.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); file?.click(); });
     file?.addEventListener('change', () => {
       if (!prev) return;
       const f = file.files?.[0];
+      if (!f) return;   // seletor cancelado: mantém o que já estava na tela
+      const ok = /^image\/(jpeg|png)$/.test(f.type) || f.type === 'application/pdf' || /\.(jpe?g|png|pdf)$/i.test(f.name);
+      if (!ok || f.size > LIMITE_MB * 1024 * 1024) {
+        alert(!ok ? 'Tipo de arquivo não permitido. Envie JPEG, PNG ou PDF.' : `O arquivo excede o limite de ${LIMITE_MB} MB.`);
+        file.value = '';
+        return;
+      }
+      if (urlDesenho) { URL.revokeObjectURL(urlDesenho); urlDesenho = null; }
       prev.replaceChildren();
-      if (!f) { prev.textContent = prev.dataset.vazio || 'Nenhum desenho importado.'; return; }
-      if (f.type.startsWith('image/')) { const img = document.createElement('img'); img.alt = f.name; img.src = URL.createObjectURL(f); prev.appendChild(img); }
-      else prev.textContent = f.name;
+      if (f.type.startsWith('image/')) {
+        const img = document.createElement('img');
+        img.alt = f.name; img.title = f.name; urlDesenho = URL.createObjectURL(f); img.src = urlDesenho;
+        prev.appendChild(img);
+      } else prev.textContent = f.name;
+      if (trocar) trocar.hidden = false;
     });
     [['uploadOcorrencia', 'previewOcorrencia'], ['uploadTrabalho', 'previewTrabalho']].forEach(([inputId, alvoId]) => {
       const input = document.getElementById(inputId), alvo = document.getElementById(alvoId);

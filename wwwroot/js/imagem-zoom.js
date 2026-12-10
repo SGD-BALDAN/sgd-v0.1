@@ -40,6 +40,7 @@
 
   // Clique na imagem ou na lupa abre o visualizador. preventDefault evita que o <label> do upload abra o seletor de arquivo.
   document.addEventListener('click', (e) => {
+    if (e.target.closest?.('.zmtrocar')) return;
     const moldura = e.target.closest?.('.zmwrap');
     if (!moldura) return;
     const img = moldura.querySelector('img');
